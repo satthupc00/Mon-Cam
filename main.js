@@ -6,7 +6,6 @@ const { pathToFileURL } = require('url');
 const { Recorder, BT709 } = require('./lib/recorder');
 const { run, probe, ffmpegPath, ffEnv } = require('./lib/ff');
 const { joinFiles, muxSegment, addCover } = require('./lib/compose');
-const winlist = require('./lib/winlist');
 const { renderSegments, makeGif, cleanSegs } = require('./lib/segments');
 
 const APP_TITLE = 'Mon Cam';
@@ -283,8 +282,6 @@ async function startSelection(opts = {}) {
   }
   if (opts.shot) shotLog(log);
   const cursorId = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id;
-  // Chọn vùng quay: lấy khung các cửa sổ đang mở để rê chuột là bắt dính (gửi sau, không chờ)
-  const winsP = !opts.shot && isWin ? winlist.listWindows().catch(() => []) : Promise.resolve([]);
   return new Promise(resolve => {
     const done = res => {
       overlays.forEach(parkOverlay); overlays = [];
@@ -335,18 +332,6 @@ async function startSelection(opts = {}) {
     overlays = displays.map((d, i) => {
       const o = overlayFor(d);
       o._display = d;
-      o._ready.then(() => winsP.then(list => {
-        if (o.isDestroyed() || !selecting || !list.length) return;
-        const b = d.bounds, rects = [];
-        for (const r of list) {
-          const q = screen.screenToDipRect(null, r);
-          const x1 = Math.max(q.x, b.x), y1 = Math.max(q.y, b.y), x2 = Math.min(q.x + q.width, b.x + b.width), y2 = Math.min(q.y + q.height, b.y + b.height);
-          if (x2 - x1 < 40 || y2 - y1 < 40) continue;
-          rects.push({ x: x1 - b.x, y: y1 - b.y, w: x2 - x1, h: y2 - y1 });
-          if (x1 <= b.x + 1 && y1 <= b.y + 1 && x2 >= b.x + b.width - 1 && y2 >= b.y + b.height - 1) break;   // phủ kín màn: phía dưới bị che hết
-        }
-        o.webContents.send('sel:windows', rects);
-      }));
       o._ready.then(() => {
         if (o.isDestroyed() || !selecting) return;
         if (!o.isVisible()) o.showInactive();
@@ -952,7 +937,6 @@ app.whenReady().then(() => {
   setupAudioCapture();
   createMain();
   createTray();
-  if (isWin) setTimeout(() => winlist.warm(), 2500);   // tiến trình hỏi danh sách cửa sổ chạy sẵn
   setTimeout(warmOverlays, 1500);
   screen.on('display-added', renewOverlays); screen.on('display-removed', renewOverlays); screen.on('display-metrics-changed', onMetrics);
   ['resume', 'unlock-screen'].forEach(ev => { try { powerMonitor.on(ev, renewOverlays); } catch {} });
@@ -961,5 +945,5 @@ app.whenReady().then(() => {
   if (app.isPackaged && updater) setTimeout(() => updater.checkForUpdates().catch(() => {}), 3000);
   setTimeout(coverOldClips, 15000);
 });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); keepHook = false; stopClickFx(); stopKeyCast(); winlist.stop(); });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); keepHook = false; stopClickFx(); stopKeyCast(); });
 app.on('window-all-closed', () => { if (quitting || !settings.closeToTray) app.quit(); });

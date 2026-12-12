@@ -1,12 +1,10 @@
 {
-  "version": "2.5.1",
-  "date": "2026-11-27",
+  "version": "2.5.2",
+  "date": "2026-12-12",
   "new": [],
   "improved": [
-    "Video Siêu nét có ảnh bìa gắn sẵn → Windows Explorer hiện thumbnail như video thường",
-    "Các clip Siêu nét quay từ bản trước cũng được tự gắn ảnh bìa (chạy ngầm sau khi mở app)"
+    "Chụp ảnh: Bút vẽ lên đầu thanh công cụ",
+    "Chọn vùng quay: bỏ tự bắt dính vào cửa sổ app, chỉ kéo vùng tự do (bấm 1 cái vẫn là cả màn hình)"
   ],
-  "fixed": [
-    "Video Siêu nét bị mất thumbnail trong thư mục (chỉ hiện icon trình phát)"
-  ]
+  "fixed": []
 }
