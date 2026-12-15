@@ -27,12 +27,11 @@ api.on('sel:init', async c => {
     sel = norm({ x: c.last.x, y: c.last.y, w: c.last.w, h: c.last.h });
     $('hint').innerHTML = 'Đang hiện <b>vùng lần trước</b> · <kbd>Enter</kbd> quay luôn · kéo mép để chỉnh hoặc kéo chỗ khác để chọn vùng mới · <kbd>Esc</kbd> huỷ';
   }
-  $('pLast').hidden = !c.last;
   if (c.shot) {
     setupShot();
     if (c.last) $('hint').innerHTML = '<span class="cam">Chụp ảnh</span> · Đang hiện <b>vùng chụp lần trước</b> · <kbd>Enter</kbd> copy · kéo mép để chỉnh hoặc kéo chỗ khác để chọn vùng mới · <kbd>Esc</kbd> huỷ';
   } else { $('shotbar').style.display = 'none'; bar = $('bar'); }
-  sizeCanvas(); syncToggles(); draw();
+  sizeCanvas(); draw();
   if (!c.cursorHere) $('hint').style.opacity = 0;
   requestAnimationFrame(() => api.send('sel:ready'));
 });
@@ -121,19 +120,6 @@ function doShot(save) {
 function sizeCanvas() {}
 addEventListener('resize', () => { sizeCanvas(); draw(); });
 
-function syncToggles() {
-  const c = $('tCursor'), a = $('tAudio');
-  c.className = 'ibtn ' + (cfg.cursor ? 'on' : 'off'); c.innerHTML = icon('cursor');
-  c.title = cfg.cursor ? 'Đang quay kèm chuột · bấm để ẩn chuột' : 'Đang ẩn chuột · bấm để hiện chuột';
-  a.className = 'ibtn ' + (cfg.audio && !cfg.gif ? 'on' : 'off'); a.innerHTML = icon(cfg.audio && !cfg.gif ? 'vol' : 'mute');
-  a.disabled = cfg.gif;
-  a.title = cfg.gif ? 'GIF không có âm thanh' : (cfg.audio ? 'Đang thu âm thanh máy · bấm để tắt' : 'Không thu âm thanh · bấm để bật');
-}
-$('tCursor').onclick = () => { cfg.cursor = !cfg.cursor; syncToggles(); };
-$('tAudio').onclick = () => { cfg.audio = !cfg.audio; syncToggles(); };
-$('cancel').onclick = () => api.send('sel:cancel');
-$('go').onclick = confirm;
-bar.querySelectorAll('[data-p]').forEach(b => b.onclick = () => preset(b.dataset.p));
 
 function phys(v) { return Math.round(v * cfg.scale); }
 function norm(r) {
@@ -189,7 +175,7 @@ function draw() {
   let ty = cfg.shot ? (fitA ? above : fitB ? below : sel.y + gap) : (fitB ? below : fitA ? above : sel.y + gap);
   tag.style.left = Math.min(Math.max(2, sel.x), innerWidth - tw - 2) + 'px';
   tag.style.top = ty + 'px';
-  if (!drag) placeBar(); else bar.style.display = 'none';
+  if (!drag && cfg.shot) placeBar(); else bar.style.display = 'none';   // quay: không còn thanh nút ở màn này (kéo xong là sang khung chờ quay)
 }
 
 function placeBar() {
@@ -210,16 +196,6 @@ function placeBar() {
   bar.style.left = x + 'px'; bar.style.top = y + 'px';
 }
 
-function preset(p) {
-  if (p === 'last') { if (cfg.last) { sel = norm({ ...cfg.last }); draw(); } return; }
-  let w, h;
-  if (p === 'square') { const s = sel ? Math.min(sel.w, sel.h) : Math.min(innerWidth, innerHeight) * .6; w = h = s; }
-  else { const [pw, ph] = p.split('x').map(Number); w = pw / cfg.scale; h = ph / cfg.scale; }
-  w = Math.min(w, innerWidth); h = Math.min(h, innerHeight);
-  const cx = sel ? sel.x + sel.w / 2 : innerWidth / 2, cy = sel ? sel.y + sel.h / 2 : innerHeight / 2;
-  sel = norm({ x: Math.min(Math.max(0, cx - w / 2), innerWidth - w), y: Math.min(Math.max(0, cy - h / 2), innerHeight - h), w, h });
-  draw();
-}
 
 function confirm(full) {
   if (cfg.shot) { if (full === true) { sel = { x: 0, y: 0, w: innerWidth, h: innerHeight }; draw(); } else doShot(); return; }

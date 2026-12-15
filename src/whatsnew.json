@@ -1,10 +1,11 @@
 {
-  "version": "2.5.2",
-  "date": "2026-12-12",
+  "version": "2.5.3",
+  "date": "2026-12-15",
   "new": [],
   "improved": [
-    "Chụp ảnh: Bút vẽ lên đầu thanh công cụ",
-    "Chọn vùng quay: bỏ tự bắt dính vào cửa sổ app, chỉ kéo vùng tự do (bấm 1 cái vẫn là cả màn hình)"
+    "Ctrl+PrtSc mở thẳng khung chờ quay giống lần chọn thứ 2: có nút Quay · Chọn lại · ✕, kéo góc chỉnh size, và vẫn thao tác được các app bên dưới",
+    "Khung đầu tiên dùng vùng quay lần trước (nếu bật Nhớ vùng chọn), không thì là khung 16:9 giữa màn hình",
+    "Bỏ thanh Vùng trước / 1280×720 / 1920×1080 / Vuông và nút chuột / âm thanh ở màn chọn vùng — chỉnh trong Cài đặt › Quay phim"
   ],
   "fixed": []
 }

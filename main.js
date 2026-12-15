@@ -654,22 +654,42 @@ function armRegion(d, rect, cursor, audio) {
 }
 
 // ---------- Bắt đầu theo chế độ ----------
+// Vùng hiện sẵn khi bấm Ctrl+PrtSc: vùng quay lần trước (nếu bật nhớ), không thì 1 vùng 16:9 giữa màn đang có chuột
+function initialArm() {
+  const all = screen.getAllDisplays();
+  const l = settings.rememberRegion && settings.lastRegion && settings.lastRegion.dip;
+  if (l) {
+    const cx = l.x + l.width / 2, cy = l.y + l.height / 2;
+    const d = all.find(d => cx >= d.bounds.x && cy >= d.bounds.y && cx < d.bounds.x + d.bounds.width && cy < d.bounds.y + d.bounds.height);
+    const r = d && lastRectOn(d);
+    if (r) return { arm: true, display: d, rect: r };
+  }
+  const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), b = d.bounds;
+  let w = Math.round(b.width * .5), h = Math.round(w * 9 / 16);
+  if (h > b.height * .6) { h = Math.round(b.height * .6); w = Math.round(h * 16 / 9); }
+  return { arm: true, display: d, rect: { x: Math.round((b.width - w) / 2), y: Math.round((b.height - h) / 2), w, h } };
+}
+
 async function startMode(mode, extra) {
   if (rec || selecting) return;
   if (mode === 'region') {
-    let sel = await startSelection(), wasVisible = sel && sel.mainWasVisible;
-    if (!sel) return;
+    // Mở thẳng khung chờ quay (màn thật, thao tác được bên dưới) với vùng lần trước, chưa có thì 1 vùng giữa màn.
+    // "Chọn lại" mới mở màn kéo vùng mới.
+    selecting = true;
+    const wasVisible = !!(win && win.isVisible() && !win.isMinimized());
+    if (wasVisible) { win.hide(); await new Promise(r => setTimeout(r, 200)); }
+    selecting = null;
+    let sel = initialArm();
     while (sel.arm) {   // khung chờ quay: người dùng vẫn thao tác được bên dưới, bấm Quay để bắt đầu
-      const a = await armRegion(sel.display, sel.rect, sel.cursor, sel.audio);
+      const a = await armRegion(sel.display, sel.rect, settings.cursor, settings.audio);
       if (!a) { if (wasVisible) showMain(); return; }
-      if (a.redo) {      // Chọn lại: mở lại màn chọn vùng, không hiện sẵn vùng cũ
+      if (a.redo) {      // Chọn lại: mở màn kéo vùng mới
         sel = await startSelection({ noLast: true });
         if (!sel) { if (wasVisible) showMain(); return; }
         continue;
       }
       const d = sel.display;
       const dip = { x: d.bounds.x + a.rect.x, y: d.bounds.y + a.rect.y, width: a.rect.width, height: a.rect.height };
-      settings.cursor = a.cursor; settings.audio = a.audio; saveSettings(); send('settings', settings);
       sel = { dip, phys: toPhysical(dip) };
       break;
     }
