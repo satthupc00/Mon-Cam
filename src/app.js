@@ -41,6 +41,7 @@ function renderSettings() {
   $('gifHint').hidden = !gif;
   $('keysOpt').hidden = !S.showKeys;
   $('maxHint').hidden = S.quality !== 'max';
+  $('x2Hint').hidden = S.quality !== 'x2';
   $('audioRow').classList.toggle('disabled', gif);
   $('outDir').textContent = S.outDir;
   $('outDir').title = S.outDir;

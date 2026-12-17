@@ -406,13 +406,22 @@ async function audioSegStop(cur) {
   if (last && a.ok && a.file) last.file = a.file;
 }
 
+async function upscale2x(src, out) {
+  const info = (await probe(src)) || {};
+  const dur = info.duration || 1, text = 'Đang chuyển sang x2 độ phân giải…';
+  send('busy', { text, p: 0 });
+  await run(['-i', src, '-map', '0:v:0', '-map', '0:a?', '-vf', 'scale=iw*2:ih*2:flags=neighbor,setsar=1,format=yuv420p',
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p', ...BT709, '-c:a', 'copy', '-movflags', '+faststart', out],
+    { onTime: t => send('busy', { text, p: Math.min(1, t / dur) }) });
+}
+
 async function beginRecording(sel) {
   if (rec) return;
   const fmt = settings.format;
   const target = sel.title ? { title: sel.title } : sel.phys;
   const id = new Date().toISOString().replace(/[:.]/g, '-');
   const r = new Recorder({ target, fps: Math.min(60, settings.fps), cursor: settings.cursor, quality: settings.quality, gif: fmt === 'gif', tmpDir: path.join(dirs.tmp, id) });
-  rec = { r, dip: sel.dip, fmt, audio: fmt === 'mp4' && settings.audio, aSegs: [], id };
+  rec = { r, dip: sel.dip, fmt, quality: settings.quality, audio: fmt === 'mp4' && settings.audio, aSegs: [], id };
 
   // Không bao giờ để cửa sổ app lọt vào video: đang hiện thì ẩn đi (ẩn ngay, không có hiệu ứng thu nhỏ), quay xong mới hiện lại
   if (win && win.isVisible()) { win.hide(); await new Promise(r => setTimeout(r, 250)); }
@@ -544,8 +553,17 @@ async function stopRecording() {
           parts.push(o);
         }
       }
-      await joinFiles(parts, out, tmpDir);
-      await addCover(out);
+      if (cur.quality === 'x2') {
+        // Rất cao: bản quay 4:4:4 → phóng x2 (mỗi điểm ảnh thành 4 điểm, không làm mờ) rồi lưu 4:2:0.
+        // Màu 4:2:0 ở cỡ x2 = đúng 1 màu / 1 điểm ảnh gốc → nét như Siêu nét mà trình phát nào cũng mở được
+        const raw = path.join(tmpDir, 'raw444.mp4');
+        await joinFiles(parts, raw, tmpDir);
+        try { await upscale2x(raw, out); }
+        catch (e) { try { fs.rmSync(out, { force: true }); } catch {} fs.copyFileSync(raw, out); await addCover(out); notify('Không phóng x2 được, đã lưu bản Siêu nét: ' + shortErr(e), 'error'); }
+      } else {
+        await joinFiles(parts, out, tmpDir);
+        await addCover(out);
+      }
     }
     try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
     cur.aSegs.forEach(a => { if (a.file) try { fs.rmSync(a.file, { force: true }); } catch {} });

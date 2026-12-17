@@ -1,11 +1,11 @@
 {
-  "version": "2.5.4",
+  "version": "2.5.5",
   "date": "2026-12-17",
   "new": [
-    "Edit video: nút \"Lưu bản thường\" cho clip Siêu nét — xuất thêm 1 bản (đuôi _thuong) mà Movies & TV, điện thoại… đều mở được, giữ luôn phần đã cắt / ghi chú / crop, file gốc không đổi"
+    "Chất lượng mới \"Rất cao\": lúc quay nhẹ máy như Siêu nét, quay xong tự chuyển sang x2 độ phân giải — nét gần bằng Siêu nét mà Movies & TV, điện thoại… đều mở được"
   ],
-  "improved": [],
-  "fixed": [
-    "Lưu video không bị lỗi khi thư mục lưu chưa có sẵn"
-  ]
+  "improved": [
+    "Sửa lại mô tả Siêu nét và thêm mô tả cho Rất cao trong Cài đặt"
+  ],
+  "fixed": []
 }
