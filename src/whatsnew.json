@@ -1,11 +1,11 @@
 {
-  "version": "2.5.3",
-  "date": "2026-12-15",
-  "new": [],
-  "improved": [
-    "Ctrl+PrtSc mở thẳng khung chờ quay giống lần chọn thứ 2: có nút Quay · Chọn lại · ✕, kéo góc chỉnh size, và vẫn thao tác được các app bên dưới",
-    "Khung đầu tiên dùng vùng quay lần trước (nếu bật Nhớ vùng chọn), không thì là khung 16:9 giữa màn hình",
-    "Bỏ thanh Vùng trước / 1280×720 / 1920×1080 / Vuông và nút chuột / âm thanh ở màn chọn vùng — chỉnh trong Cài đặt › Quay phim"
+  "version": "2.5.4",
+  "date": "2026-12-17",
+  "new": [
+    "Edit video: nút \"Lưu bản thường\" cho clip Siêu nét — xuất thêm 1 bản (đuôi _thuong) mà Movies & TV, điện thoại… đều mở được, giữ luôn phần đã cắt / ghi chú / crop, file gốc không đổi"
   ],
-  "fixed": []
+  "improved": [],
+  "fixed": [
+    "Lưu video không bị lỗi khi thư mục lưu chưa có sẵn"
+  ]
 }

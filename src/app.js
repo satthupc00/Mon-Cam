@@ -149,6 +149,7 @@ async function openEditor(file) {
   $('gifImg').hidden = !isImg; $('vwrap').hidden = isImg;
   $('ctrl').classList.toggle('off', isImg); $('timeline').classList.toggle('off', isImg);
   $('mp4Grp').hidden = isImg; $('gifGrp').hidden = isImg;
+  $('compatGrp').hidden = isImg || info.pix !== 'yuv444p';
   if (isImg) $('gifImg').src = info.url; else { vid.src = info.url; vid.load(); }
   segs = [newSeg(0, info.duration || 0, 0)]; selId = null; hist = []; P = 0; playing = false; renderPlay();
   requestAnimationFrame(resetNotes); resetCrop();
@@ -705,6 +706,13 @@ $('saveCut').onclick = async () => {
   if (!r.ok) { toast('Cắt bị lỗi: ' + r.error, 'error'); if (ow) openEditor(cur.file); return; }
   toast('Đã lưu ' + r.file.split(/[\\/]/).pop(), 'ok', { label: 'Mở thư mục', fn: () => api.invoke('files:openDir', r.file) });
   openEditor(r.file);
+};
+$('saveCompat').onclick = async () => {
+  if (!cur) return;
+  stopPlay();
+  const r = await api.invoke('media:compat', { src: cur.src, segs: segs.map(g => ({ s: g.s, e: g.e, t: g.t })), notes: notesPng(), crop: crop ? cropPx() : null, original: cur.file });
+  if (!r.ok) { toast('Chuyển bị lỗi: ' + r.error, 'error'); return; }
+  toast('Đã lưu bản thường ' + r.file.split(/[\\/]/).pop(), 'ok', { label: 'Mở thư mục', fn: () => api.invoke('files:openDir', r.file) });
 };
 $('saveGif').onclick = async () => {
   if (!cur) return;

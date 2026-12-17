@@ -500,6 +500,7 @@ function stamp() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
 }
 function uniquePath(dir, base, ext) {
+  try { fs.mkdirSync(dir, { recursive: true }); } catch {}
   let f = path.join(dir, base + ext), i = 2;
   while (fs.existsSync(f)) f = path.join(dir, `${base}_${i++}${ext}`);
   return f;
@@ -889,6 +890,20 @@ function setupIpc() {
       let final = out;
       if (overwrite && out.endsWith('.part.mp4')) { fs.renameSync(out, keep); final = keep; }
       return { ok: true, file: final };
+    } catch (err) { try { fs.rmSync(out, { force: true }); } catch {} return { ok: false, error: shortErr(err) }; }
+    finally { send('busy', null); if (ov) fs.rm(ov, () => {}); }
+  });
+  // Siêu nét (4:4:4) → bản thường 4:2:0: Movies & TV, điện thoại, Zalo… đều mở được. Giữ luôn phần đã cắt / ghi chú / crop
+  ipcMain.handle('media:compat', async (e, { src, start, end, segs, notes, crop, original }) => {
+    const list = cleanSegs(segs, start, end);
+    if (!list.length) return { ok: false, error: 'Không có đoạn nào để lưu' };
+    const base = path.basename(original && /\.mp4$/i.test(original) ? original : src).replace(/\.(mp4|gif)$/i, '');
+    const out = uniquePath(settings.outDir, base + '_thuong', '.mp4');
+    send('busy', { text: 'Đang chuyển sang bản thường…', p: 0 });
+    const ov = notesFile(notes);
+    try {
+      await renderSegments(src, list, out, { crf: 16, pf: 'yuv420p', overlay: ov, crop, onP: p => send('busy', { text: 'Đang chuyển sang bản thường…', p }) });
+      return { ok: true, file: out };
     } catch (err) { try { fs.rmSync(out, { force: true }); } catch {} return { ok: false, error: shortErr(err) }; }
     finally { send('busy', null); if (ov) fs.rm(ov, () => {}); }
   });
