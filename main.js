@@ -7,6 +7,7 @@ const { Recorder, BT709 } = require('./lib/recorder');
 const { run, probe, ffmpegPath, ffEnv } = require('./lib/ff');
 const { joinFiles, muxSegment, addCover } = require('./lib/compose');
 const { renderSegments, makeGif, cleanSegs } = require('./lib/segments');
+const { grabHdr } = require('./lib/hdrgrab');
 
 const APP_TITLE = 'Mon Cam';
 const HEADER_H = 58;
@@ -180,6 +181,40 @@ async function grabChromium(displays) {
   }
   return { out, log };
 }
+// Màn đang bật HDR? (Chromium báo không gian màu tuyến tính scRGB / PQ / HLG cho màn HDR)
+function isHdrDisplay(d) { return /linear|scrgb|pq|hlg|2084|hdr/i.test(String(d.colorSpace || '')); }
+// Chụp các màn HDR bằng khung 16-bit rồi đổi màu đúng như mắt thấy (lib/hdrgrab.js).
+// ddagrab đánh số màn theo DXGI, không cho toạ độ → ghép với màn Electron theo kích thước; trùng cỡ thì so ảnh nhỏ với ảnh Chromium.
+async function grabHdrDisplays(displays, want, sdr, log) {
+  const out = displays.map(() => null), shots = [];
+  for (let k = 0; k < Math.min(8, displays.length); k++) {
+    try { const g = await grabHdr(k); shots.push({ k, ...g }); log.push(`HDR16 màn DXGI ${k}: ${g.w}x${g.h} · ${g.info}`); }
+    catch (e) { log.push(`HDR16 màn DXGI ${k}: lỗi ${shortErr(e)}`); }
+  }
+  const tiny = img => { try { const b = img.resize({ width: 32, height: 18, quality: 'good' }).toBitmap(); const v = []; for (let i = 0; i < b.length; i += 4) v.push(b[i] + b[i + 1] + b[i + 2]); return v; } catch { return null; } };
+  const used = new Set();
+  displays.forEach((d, i) => {
+    if (!want[i]) return;
+    const p = physSize(d);
+    const cands = shots.filter(s => !used.has(s.k) && Math.abs(s.w - p.w) <= 2 && Math.abs(s.h - p.h) <= 2);
+    let pick = cands[0];
+    if (cands.length > 1 && sdr[i]) {   // trùng cỡ: chọn ảnh giống ảnh Chromium nhất
+      const ref = tiny(nativeImage.createFromDataURL(sdr[i]));
+      let best = Infinity;
+      for (const c of cands) {
+        const v = tiny(nativeImage.createFromBitmap(c.bgra, { width: c.w, height: c.h }));
+        if (!ref || !v) continue;
+        let dsum = 0; for (let j = 0; j < v.length; j++) dsum += Math.abs(v[j] - ref[j]);
+        if (dsum < best) { best = dsum; pick = c; }
+      }
+    }
+    if (!pick) { log.push(`${d.id}: HDR16 không có ảnh cỡ ${p.w}x${p.h}`); return; }
+    used.add(pick.k);
+    out[i] = nativeImage.createFromBitmap(pick.bgra, { width: pick.w, height: pick.h }).toDataURL();
+    log.push(`${d.id}: dùng ảnh HDR16 (DXGI ${pick.k})`);
+  });
+  return out;
+}
 // Nhật ký ngắn mỗi lần chụp (để tìm nguyên nhân khi ảnh bị mờ): %APPDATA%/Mon Cam/shot-log.txt, giữ 60 dòng
 function shotLog(lines) {
   try {
@@ -259,9 +294,17 @@ async function startSelection(opts = {}) {
   // (hay gặp sau khi đổi màn / Scale / ngủ dậy) → tự chụp lại màn đó bằng ffmpeg ở độ phân giải gốc.
   // Bật "tương thích HDR": luôn chụp bằng ffmpeg để màn HDR không bị cháy trắng
   let grabs = displays.map(() => null), log = [];
-  if (isWin && settings.hdrCapture === true) {
-    grabs = await Promise.all(displays.map(d => grabDisplay(d).catch(() => null)));
-    log.push('HDR: ffmpeg ' + grabs.map(g => g ? 'ok' : 'lỗi').join(','));
+  // Màn bật HDR (tự nhận ra, hoặc bật "Chụp kiểu tương thích HDR"): chụp khung 16-bit rồi đổi màu → không trắng chói
+  const hdr = displays.map(d => isWin && !!opts.shot && (settings.hdrCapture === true || isHdrDisplay(d)));
+  log.push('màn: ' + displays.map(d => `${d.id} ${d.colorSpace || '?'} ${d.depthPerComponent || '?'}bit`).join(' | '));
+  if (hdr.some(Boolean)) {
+    const c = await grabChromium(displays);
+    log.push(...c.log);
+    const h = await grabHdrDisplays(displays, hdr, c.out, log).catch(e => { log.push('HDR16 lỗi: ' + shortErr(e)); return displays.map(() => null); });
+    grabs = displays.map((d, i) => h[i] || (hdr[i] ? null : c.out[i]));
+    if (settings.hdrCapture === true) {   // như cũ: còn thiếu thì chụp gdigrab
+      for (let i = 0; i < displays.length; i++) if (!grabs[i]) { grabs[i] = await grabDisplay(displays[i]).catch(() => null); log.push(`${displays[i].id}: gdigrab ${grabs[i] ? 'ok' : 'lỗi'}`); }
+    }
   }
   if (grabs.some(g => !g)) {
     const c = await grabChromium(displays);

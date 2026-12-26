@@ -1,11 +1,11 @@
 {
-  "version": "2.5.5",
-  "date": "2026-12-17",
-  "new": [
-    "Chất lượng mới \"Rất cao\": lúc quay nhẹ máy như Siêu nét, quay xong tự chuyển sang x2 độ phân giải — nét gần bằng Siêu nét mà Movies & TV, điện thoại… đều mở được"
-  ],
+  "version": "2.5.6",
+  "date": "2026-12-26",
+  "new": [],
   "improved": [
-    "Sửa lại mô tả Siêu nét và thêm mô tả cho Rất cao trong Cài đặt"
+    "Chụp ảnh trên màn bật HDR: chụp khung màu 16-bit rồi đổi về đúng màu mắt thấy — app như Zalo, video HDR không còn bị trắng chói (tự nhận ra màn HDR)"
   ],
-  "fixed": []
+  "fixed": [
+    "Ảnh chụp app Zalo (và app vẽ kiểu HDR) bị trắng chói khi Windows bật HDR"
+  ]
 }
