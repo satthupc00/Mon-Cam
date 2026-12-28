@@ -29,7 +29,7 @@ api.on('sel:init', async c => {
   }
   if (c.shot) {
     setupShot();
-    if (c.last) $('hint').innerHTML = '<span class="cam">Chụp ảnh</span> · Đang hiện <b>vùng chụp lần trước</b> · <kbd>Enter</kbd> copy · kéo mép để chỉnh hoặc kéo chỗ khác để chọn vùng mới · <kbd>Esc</kbd> huỷ';
+    if (c.last) $('hint').innerHTML = '<span class="cam">Chụp ảnh</span> · Đang hiện <b>vùng chụp lần trước</b> · <kbd>Enter</kbd> copy · kéo mép để chỉnh · kéo chỗ khác hoặc <kbd>Ctrl</kbd>+kéo để chọn vùng mới · <kbd>Esc</kbd> huỷ';
   } else { $('shotbar').style.display = 'none'; bar = $('bar'); }
   sizeCanvas(); draw();
   if (!c.cursorHere) $('hint').style.opacity = 0;
@@ -62,7 +62,7 @@ function setupShot() {
   Ann.img = img;
   if (shotReady) { $('hint').innerHTML = SHOT_HINT; return; }
   shotReady = true;
-  $('hint').innerHTML = SHOT_HINT = '<span class="cam">Chụp ảnh</span> · Kéo để chọn vùng · <kbd>Enter</kbd> copy · <kbd>Ctrl+S</kbd> lưu · <kbd>Ctrl+Z</kbd> hoàn tác · <kbd>Esc</kbd> huỷ';
+  $('hint').innerHTML = SHOT_HINT = '<span class="cam">Chụp ảnh</span> · Kéo để chọn vùng · <kbd>Ctrl</kbd>+kéo = vùng mới (kể cả trong vùng cũ) · <kbd>Enter</kbd> copy · <kbd>Ctrl+S</kbd> lưu · <kbd>Ctrl+Z</kbd> hoàn tác · <kbd>Esc</kbd> huỷ';
   // 1 ô màu tự do, nhớ màu lần trước
   let saved = '#FF0000';
   try { saved = localStorage.getItem('shotColor') || saved; } catch {}
@@ -211,6 +211,14 @@ function confirm(full) {
 // --- chuột ---
 addEventListener('pointerdown', e => {
   if (e.button !== 0 || bar.contains(e.target) || e.target.closest('.ann-text')) return;
+  // Chụp ảnh: giữ Ctrl + kéo = vẽ vùng chọn mới ở bất cứ đâu, kể cả bên trong vùng cũ / đang cầm bút
+  if (cfg.shot && e.ctrlKey) {
+    $('hint').style.opacity = 0;
+    drag = { mode: 'new', ctrl: true, sx: e.clientX, sy: e.clientY, orig: sel ? { ...sel } : null };
+    sel = null; api.send('sel:clear-others');
+    document.body.setPointerCapture(e.pointerId);
+    draw(); return;
+  }
   if (cfg.shot && Ann.tool && sel && !(e.target.dataset && e.target.dataset.h)) {
     // đang cầm công cụ: chỉ vẽ trong vùng chọn, bấm ra ngoài không làm mất vùng
     if (Ann.down(e)) document.body.setPointerCapture(e.pointerId);
@@ -246,8 +254,9 @@ addEventListener('pointerup', e => {
   if (Ann.up()) return;
   if (!drag) return;
   const wasNew = drag.mode === 'new', moved = Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy);
-  const orig = drag.orig;
+  const orig = drag.orig, ctrl = drag.ctrl;
   drag = null;
+  if (ctrl && (moved < 5 || !sel || sel.w < 8 || sel.h < 8)) { sel = orig; draw(); return; }   // Ctrl + bấm nhầm 1 cái: giữ vùng cũ
   if (wasNew && moved < 5) {
     // bấm 1 cái lên cửa sổ đang được viền đỏ = chọn đúng cửa sổ đó; bấm chỗ trống = cả màn hình
     if (!cfg.shot && downHover) { sel = { ...downHover }; hover = null; downHover = null; }
@@ -297,3 +306,8 @@ addEventListener('keydown', e => {
     draw(); e.preventDefault();
   }
 });
+
+// Giữ Ctrl khi chụp ảnh: con trỏ thành dấu + ở mọi chỗ (báo là kéo sẽ ra vùng mới)
+const ctrlCur = e => document.body.classList.toggle('ctrl-new', !!(cfg && cfg.shot && e.ctrlKey));
+addEventListener('keydown', ctrlCur, true); addEventListener('keyup', ctrlCur, true);
+addEventListener('blur', () => document.body.classList.remove('ctrl-new'));
