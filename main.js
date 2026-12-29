@@ -26,7 +26,7 @@ const DEFAULTS = {
   outDir: path.join(app.getPath('videos'), 'Mon Cam'),
   shotDir: path.join(app.getPath('pictures'), 'Mon Cam'),
   closeToTray: true, launchAtLogin: false, trayTipShown: false,
-  rememberShot: true, lastShot: null, rememberRegion: true, hdrCapture: false,
+  rememberShot: true, lastShot: null, rememberRegion: true, hdrShot: true,
   showKeys: false, keysCorner: 'bl',
   gifFps: 15, gifScale: 75, lastRegion: null, homeBounds: null, edBounds: null,
 };
@@ -187,10 +187,13 @@ function isHdrDisplay(d) { return /linear|scrgb|pq|hlg|2084|hdr/i.test(String(d.
 // ddagrab đánh số màn theo DXGI, không cho toạ độ → ghép với màn Electron theo kích thước; trùng cỡ thì so ảnh nhỏ với ảnh Chromium.
 async function grabHdrDisplays(displays, want, sdr, log) {
   const out = displays.map(() => null), shots = [];
-  for (let k = 0; k < Math.min(8, displays.length); k++) {
-    try { const g = await grabHdr(k); shots.push({ k, ...g }); log.push(`HDR16 màn DXGI ${k}: ${g.w}x${g.h} · ${g.info}`); }
-    catch (e) { log.push(`HDR16 màn DXGI ${k}: lỗi ${shortErr(e)}`); }
-  }
+  // chụp mọi màn cùng lúc (không chờ lần lượt) cho nhanh
+  const t0 = Date.now();
+  await Promise.all(Array.from({ length: Math.min(8, displays.length) }, (_, k) => grabHdr(k)
+    .then(g => { shots.push({ k, ...g }); log.push(`HDR16 màn DXGI ${k}: ${g.w}x${g.h} · ${g.info}`); })
+    .catch(e => log.push(`HDR16 màn DXGI ${k}: lỗi ${shortErr(e)}`))));
+  shots.sort((a, b) => a.k - b.k);
+  log.push(`HDR16 chụp xong sau ${Date.now() - t0} ms`);
   const tiny = img => { try { const b = img.resize({ width: 32, height: 18, quality: 'good' }).toBitmap(); const v = []; for (let i = 0; i < b.length; i += 4) v.push(b[i] + b[i + 1] + b[i + 2]); return v; } catch { return null; } };
   const used = new Set();
   displays.forEach((d, i) => {
@@ -294,17 +297,14 @@ async function startSelection(opts = {}) {
   // (hay gặp sau khi đổi màn / Scale / ngủ dậy) → tự chụp lại màn đó bằng ffmpeg ở độ phân giải gốc.
   // Bật "tương thích HDR": luôn chụp bằng ffmpeg để màn HDR không bị cháy trắng
   let grabs = displays.map(() => null), log = [];
-  // Màn bật HDR (tự nhận ra, hoặc bật "Chụp kiểu tương thích HDR"): chụp khung 16-bit rồi đổi màu → không trắng chói
-  const hdr = displays.map(d => isWin && !!opts.shot && (settings.hdrCapture === true || isHdrDisplay(d)));
+  // Màn bật HDR (tự nhận ra) + bật "Chụp chuẩn màu màn HDR": chụp khung 16-bit rồi đổi màu → không trắng chói. Tắt = chụp kiểu cũ, nhanh hơn
+  const hdr = displays.map(d => isWin && !!opts.shot && settings.hdrShot !== false && isHdrDisplay(d));
   log.push('màn: ' + displays.map(d => `${d.id} ${d.colorSpace || '?'} ${d.depthPerComponent || '?'}bit`).join(' | '));
   if (hdr.some(Boolean)) {
     const c = await grabChromium(displays);
     log.push(...c.log);
     const h = await grabHdrDisplays(displays, hdr, c.out, log).catch(e => { log.push('HDR16 lỗi: ' + shortErr(e)); return displays.map(() => null); });
     grabs = displays.map((d, i) => h[i] || (hdr[i] ? null : c.out[i]));
-    if (settings.hdrCapture === true) {   // như cũ: còn thiếu thì chụp gdigrab
-      for (let i = 0; i < displays.length; i++) if (!grabs[i]) { grabs[i] = await grabDisplay(displays[i]).catch(() => null); log.push(`${displays[i].id}: gdigrab ${grabs[i] ? 'ok' : 'lỗi'}`); }
-    }
   }
   if (grabs.some(g => !g)) {
     const c = await grabChromium(displays);

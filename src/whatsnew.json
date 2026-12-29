@@ -1,9 +1,11 @@
 {
-  "version": "2.5.7",
-  "date": "2026-12-28",
+  "version": "2.5.8",
+  "date": "2026-12-29",
   "new": [
-    "Chụp ảnh: giữ Ctrl + kéo để vẽ vùng chọn mới ở bất cứ đâu — kể cả bên trong vùng cũ hoặc khi đang cầm bút vẽ"
+    "Cài đặt › Chụp ảnh: công tắc \"Chụp chuẩn màu màn HDR\" — tắt để chụp kiểu cũ, hiện khung chụp nhanh hơn (màn không HDR không bị ảnh hưởng)"
   ],
-  "improved": [],
+  "improved": [
+    "Bật HDR cũng nhanh hơn: chụp các màn hình cùng lúc thay vì lần lượt"
+  ],
   "fixed": []
 }
