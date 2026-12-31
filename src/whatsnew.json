@@ -1,12 +1,12 @@
 {
-  "version": "2.5.9",
-  "date": "2026-12-29",
-  "new": [],
-  "improved": [
-    "Chụp ảnh: công tắc đổi tên thành \"Chụp chuẩn màu\" — bật thì chụp kiểu chống trắng chói cho Zalo (chụp mọi màn cùng lúc, bỏ bước thừa nên nhanh hơn), tắt thì chụp kiểu nhanh",
-    "shot-log.txt ghi thời gian chụp nền (ms) và cách chụp để dễ so sánh"
+  "version": "2.6.0",
+  "date": "2026-12-31",
+  "new": [
+    "Quay phim: ở khung chờ quay, giữ Ctrl + kéo để vẽ vùng quay mới ở bất cứ đâu (kể cả trong vùng cũ) — thay cho nút Chọn lại"
   ],
-  "fixed": [
-    "Bản 2.5.8 bật \"chuẩn màu\" nhưng thực tế không có tác dụng (Zalo có thể chói lại) — đã sửa"
-  ]
+  "improved": [
+    "Bỏ nút \"Chọn lại\" ở khung chờ quay",
+    "Chụp ảnh: bỏ dòng hướng dẫn trên cùng màn hình cho gọn"
+  ],
+  "fixed": []
 }

@@ -24,10 +24,11 @@ html,body{background:transparent;pointer-events:none}
 <body>
 <div class="shade" id="sht"></div><div class="shade" id="shb"></div><div class="shade" id="shl"></div><div class="shade" id="shr"></div>
 <div class="sel" id="sel"><i class="h nw" data-h="nw"></i><i class="h n" data-h="n"></i><i class="h ne" data-h="ne"></i><i class="h e" data-h="e"></i><i class="h se" data-h="se"></i><i class="h s" data-h="s"></i><i class="h sw" data-h="sw"></i><i class="h w" data-h="w"></i></div>
+<style>body.ctrl-new,body.ctrl-new *{cursor:crosshair!important}</style>
 <div class="tag" id="tag" data-h="move" title="Kéo để di chuyển vùng quay"></div>
 <div class="bar" id="bar">
   <button class="btn pri" id="go" title="Bắt đầu quay" data-i="play">Quay</button>
-  <button class="btn" id="redo" title="Bỏ vùng này, kéo chọn vùng khác" data-i="region">Chọn lại</button>
+  <span class="note">Giữ Ctrl + kéo = vùng mới</span>
   <button class="ibtn" id="cancel" title="Huỷ (Esc)" data-i="x"></button>
 </div>
 <script src="icons.js"></script>

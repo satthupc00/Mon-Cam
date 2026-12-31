@@ -637,6 +637,22 @@ function stopKeyCast() { kcDip = null; releaseHook(); }
 // Cửa sổ trong suốt phủ màn hình: tối 50% quanh vùng chọn + khung đỏ + thanh nút.
 // Chuột bấm xuyên qua (setIgnoreMouseEvents + forward), chỉ thanh nút / nút kéo mép mới nhận chuột.
 let armWin = null;
+// Giữ Ctrl khi khung chờ quay đang mở → báo cho khung (khung bấm xuyên qua nên không tự nhận phím)
+let armCtrlListening = false, armHookStarted = false;
+function armCtrlWatch(on) {
+  try {
+    if (!hook) hook = require('uiohook-napi');
+    if (!armCtrlListening) {
+      armCtrlListening = true;
+      const K = hook.UiohookKey, isCtrl = k => k === K.Ctrl || k === K.CtrlRight;
+      const tell = v => ev => { if (isCtrl(ev.keycode) && armWin && !armWin.isDestroyed()) armWin.webContents.send('arm:ctrl', v); };
+      hook.uIOhook.on('keydown', tell(true));
+      hook.uIOhook.on('keyup', tell(false));
+    }
+    if (on && !hookOn) { hook.uIOhook.start(); hookOn = true; armHookStarted = true; }
+    if (!on && armHookStarted) { armHookStarted = false; releaseHook(); }
+  } catch {}
+}
 function armRegion(d, rect, cursor, audio) {
   return new Promise(resolve => {
     if (armWin && !armWin.isDestroyed()) armWin.destroy();
@@ -650,6 +666,7 @@ function armRegion(d, rect, cursor, audio) {
     w.setAlwaysOnTop(true, 'screen-saver');
     w.setBounds(d.bounds);
     w.setIgnoreMouseEvents(true, { forward: true });
+    armCtrlWatch(true);
     w.loadFile(page('armed.html'));
     w.webContents.once('did-finish-load', () => {
       w.webContents.send('arm:init', { rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h }, scale: d.scaleFactor, cursor, audio, gif: settings.format === 'gif' });
@@ -662,6 +679,7 @@ function armRegion(d, rect, cursor, audio) {
       ['arm:hit', 'arm:go', 'arm:cancel', 'arm:redo'].forEach(c => ipcMain.removeAllListeners(c));
       try { globalShortcut.unregister('Escape'); } catch {}
       if (armWin === w) armWin = null;
+      armCtrlWatch(false);
       resolve(res);
       if (!w.isDestroyed()) w.destroy();
     };

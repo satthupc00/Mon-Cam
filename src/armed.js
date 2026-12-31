@@ -2,7 +2,7 @@ hydrateIcons();
 const $ = id => document.getElementById(id);
 const selEl = $('sel'), tag = $('tag'), bar = $('bar');
 let cfg = { scale: 1, cursor: true, audio: true, gif: false };
-let sel = null, drag = null, hit = false;
+let sel = null, drag = null, hit = false, ctrl = false;
 
 api.on('arm:init', c => { cfg = c; sel = { ...c.rect }; draw(); });
 
@@ -46,28 +46,40 @@ function draw() {
 addEventListener('resize', draw);
 
 $('cancel').onclick = () => api.send('arm:cancel');
-$('redo').onclick = () => api.send('arm:redo');
 $('go').onclick = () => {
   if (!sel || sel.w < 8 || sel.h < 8) return;
   api.send('arm:go', { rect: { x: Math.round(sel.x), y: Math.round(sel.y), width: Math.round(sel.w), height: Math.round(sel.h) }, cursor: cfg.cursor, audio: cfg.audio });
 };
 
 // Chuột chỉ bị giữ lại khi đang ở trên thanh nút / nút kéo mép / nhãn; còn lại bấm xuyên qua
+// Giữ Ctrl: giữ chuột ở mọi chỗ để kéo vẽ vùng mới (kể cả trong vùng cũ). Trạng thái Ctrl do main báo (bắt phím toàn hệ thống),
+// thêm dự phòng từ e.ctrlKey của sự kiện chuột
 const interactive = el => !!(el && el.closest && el.closest('.bar, .h, .tag'));
+let lastEl = null;
 function setHit(on) { if (on !== hit) { hit = on; api.send('arm:hit', on); } }
-addEventListener('mousemove', e => { if (!drag) setHit(interactive(e.target)); });
-addEventListener('mouseleave', () => { if (!drag) setHit(false); });
+function refresh() { if (!drag) setHit(ctrl || interactive(lastEl)); document.body.classList.toggle('ctrl-new', ctrl && !(lastEl && lastEl.closest && lastEl.closest('.bar'))); }
+let hookCtrl = false, evCtrl = false;   // 2 nguồn: phím toàn hệ thống (main) + e.ctrlKey của chuột
+function syncCtrl() { const on = hookCtrl || evCtrl; if (on !== ctrl) ctrl = on; refresh(); }
+api.on('arm:ctrl', on => { hookCtrl = !!on; syncCtrl(); });
+addEventListener('mousemove', e => { lastEl = e.target; evCtrl = e.ctrlKey; syncCtrl(); });
+addEventListener('mouseleave', () => { lastEl = null; if (!drag) setHit(ctrl); });
 
 addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  if ((ctrl || e.ctrlKey) && !(e.target.closest && e.target.closest('.bar'))) {
+    drag = { mode: 'new', sx: e.clientX, sy: e.clientY, orig: { ...sel } };
+    document.body.setPointerCapture(e.pointerId); return;
+  }
   const h = e.target.dataset && e.target.dataset.h;
-  if (!h || e.button !== 0) return;
+  if (!h) return;
   drag = { mode: h, sx: e.clientX, sy: e.clientY, orig: { ...sel } };
   document.body.setPointerCapture(e.pointerId);
 });
 addEventListener('pointermove', e => {
   if (!drag) return;
   const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy, o = drag.orig;
-  if (drag.mode === 'move') sel = { ...o, x: Math.min(Math.max(0, o.x + dx), innerWidth - o.w), y: Math.min(Math.max(0, o.y + dy), innerHeight - o.h) };
+  if (drag.mode === 'new') sel = norm({ x: drag.sx, y: drag.sy, w: dx, h: dy });
+  else if (drag.mode === 'move') sel = { ...o, x: Math.min(Math.max(0, o.x + dx), innerWidth - o.w), y: Math.min(Math.max(0, o.y + dy), innerHeight - o.h) };
   else {
     let { x, y, w, h } = o;
     if (drag.mode.includes('w')) { x += dx; w -= dx; }
@@ -82,5 +94,5 @@ addEventListener('pointerup', e => {
   if (!drag) return;
   if (!sel || sel.w < 8 || sel.h < 8) sel = drag.orig;
   drag = null; draw();
-  setHit(interactive(document.elementFromPoint(e.clientX, e.clientY)));
+  lastEl = document.elementFromPoint(e.clientX, e.clientY); refresh();
 });

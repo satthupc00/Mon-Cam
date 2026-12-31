@@ -31,6 +31,7 @@ api.on('sel:init', async c => {
     setupShot();
     if (c.last) $('hint').innerHTML = '<span class="cam">Chụp ảnh</span> · Đang hiện <b>vùng chụp lần trước</b> · <kbd>Enter</kbd> copy · kéo mép để chỉnh · kéo chỗ khác hoặc <kbd>Ctrl</kbd>+kéo để chọn vùng mới · <kbd>Esc</kbd> huỷ';
   } else { $('shotbar').style.display = 'none'; bar = $('bar'); }
+  $('hint').style.display = c.shot ? 'none' : '';   // chụp ảnh: không hiện dòng hướng dẫn trên cùng
   sizeCanvas(); draw();
   if (!c.cursorHere) $('hint').style.opacity = 0;
   requestAnimationFrame(() => api.send('sel:ready'));
