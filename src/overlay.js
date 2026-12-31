@@ -88,7 +88,7 @@ function setupShot() {
   let k0 = 1; try { k0 = +localStorage.getItem('shotK') || 1; } catch {}
   setK(k0);
   bar.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(Ann.tool === b.dataset.tool ? null : b.dataset.tool));
-  $('saveBtn').onclick = () => doShot(true);
+  $('saveBtn').onclick = () => doShot(true, 'nút lưu');
   Ann.init(img, () => sel, () => {});
   Ann.base = () => [cfg.w, cfg.h];
 }
@@ -139,8 +139,9 @@ function setTool(t) {
   showBrush();
   draw();
 }
-function doShot(save) {
+function doShot(save, why = '?') {
   if (!sel || sel.w < 2 || sel.h < 2 || !img) return;
+  api.send('shot:dbg', `xong ảnh do: ${why}${save === true ? ' (lưu)' : ''}`);
   const r = Ann.export();
   api.send('shot:done', { url: r.url, w: r.w, h: r.h, displayId: cfg.displayId, save: save === true, diag: Ann.diag,
     rect: { x: Math.round(sel.x), y: Math.round(sel.y), w: Math.round(sel.w), h: Math.round(sel.h) } });
@@ -227,7 +228,7 @@ function placeBar() {
 
 
 function confirm(full) {
-  if (cfg.shot) { if (full === true) { sel = { x: 0, y: 0, w: innerWidth, h: innerHeight }; draw(); } else doShot(); return; }
+  if (cfg.shot) { if (full === true) { sel = { x: 0, y: 0, w: innerWidth, h: innerHeight }; draw(); } else doShot(false, confirmWhy); return; }
   if (full === true) sel = { x: 0, y: 0, w: innerWidth, h: innerHeight };
   if (!sel || sel.w < 8 || sel.h < 8) return;
   api.send('sel:done', {
@@ -300,7 +301,8 @@ addEventListener('pointerup', e => {
   }
   draw();
 });
-addEventListener('dblclick', e => { if (sel && e.target === selEl) confirm(); });
+let confirmWhy = 'Enter';
+addEventListener('dblclick', e => { if (sel && e.target === selEl) { confirmWhy = 'nhấp đúp chuột'; confirm(); confirmWhy = 'Enter'; } });
 
 function showLoupe(x, y, on) {
   if (!img || !on) { loupe.style.display = 'none'; return; }
@@ -320,8 +322,8 @@ addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('.ann-text')) return;
   if (cfg.shot) {
     const k = e.key.toLowerCase();
-    if (e.ctrlKey && k === 'c') { doShot(false); e.preventDefault(); return; }
-    if (e.ctrlKey && k === 's') { doShot(true); e.preventDefault(); return; }
+    if (e.ctrlKey && k === 'c') { doShot(false, 'Ctrl+C'); e.preventDefault(); return; }
+    if (e.ctrlKey && k === 's') { doShot(true, 'Ctrl+S'); e.preventDefault(); return; }
     if (e.ctrlKey && k === 'z') { Ann.undo(); e.preventDefault(); return; }
     if (sel && !e.ctrlKey && !e.altKey && ['1', '2', '3'].includes(k)) { setSize(+k - 1); return; }
     if (sel && !e.ctrlKey && !e.altKey && TOOL_KEYS[k]) { setTool(Ann.tool === TOOL_KEYS[k] ? null : TOOL_KEYS[k]); return; }
@@ -342,6 +344,14 @@ addEventListener('keydown', e => {
 let drawMode = false, ctrlHeld = false;
 const curCls = () => document.body.classList.toggle('ctrl-new', !!(cfg && cfg.shot && (ctrlHeld || drawMode)));
 function setDraw(on) { drawMode = !!on && !!(cfg && cfg.shot); curCls(); }
+// nhấn đúp Ctrl: báo từ 2 nguồn (phím của cửa sổ này + bắt phím toàn hệ thống ở main) → gộp lại, chỉ đổi 1 lần
+let lastDbl = 0;
+function dblCtrl(src) {
+  if (!cfg || !cfg.shot || Date.now() - lastDbl < 350) return;
+  lastDbl = Date.now(); setDraw(!drawMode);
+  api.send('shot:dbg', `Ctrl x2 (${src}) → vẽ vùng mới: ${drawMode ? 'bật' : 'tắt'}`);
+}
+api.on('sel:dbl', () => dblCtrl('hệ thống'));
 {
   let down = false, start = 0, clean = true, lastTap = 0;
   addEventListener('keydown', e => {
@@ -351,7 +361,7 @@ function setDraw(on) { drawMode = !!on && !!(cfg && cfg.shot); curCls(); }
     if (e.key !== 'Control') { clean = false; lastTap = 0; return; }
     if (down) return;
     down = true; start = Date.now(); clean = true;
-    if (lastTap && start - lastTap < 400) { lastTap = 0; setDraw(!drawMode); }
+    if (lastTap && start - lastTap < 400) { lastTap = 0; dblCtrl('phím'); }
   }, true);
   addEventListener('keyup', e => {
     ctrlHeld = e.ctrlKey; curCls();

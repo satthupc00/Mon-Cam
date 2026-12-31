@@ -1,12 +1,12 @@
 {
-  "version": "2.6.3",
+  "version": "2.6.4",
   "date": "2026-12-31",
-  "new": [
-    "Chụp ảnh: thêm cục tẩy (phím E) — tẩy tới đâu mất nét vẽ tới đó, ảnh chụp không bị ảnh hưởng, Ctrl+Z để hoàn tác",
-    "Lăn chuột khi đang cầm công cụ để chỉnh cỡ cọ liên tục: bút vẽ, đường thẳng, mũi tên, khung, tẩy và cỡ chữ (có vòng tròn báo cỡ)"
-  ],
+  "new": [],
   "improved": [
-    "Nhớ cỡ cọ lần trước"
+    "Chụp ảnh trên màn bật HDR thật: thử chụp khung màu 16-bit rồi đổi về đúng màu (2 cách), không được thì dùng cách chuẩn màu cũ",
+    "shot-log.txt ghi rõ màn có HDR không, lỗi chi tiết khi chụp HDR, nhấn đúp Ctrl và thao tác nào làm ảnh được lưu/copy"
   ],
-  "fixed": []
+  "fixed": [
+    "Nhấn đúp Ctrl khi chụp ảnh không ăn trên một số máy: giờ app bắt phím ở cấp hệ thống nên vẫn nhận được"
+  ]
 }

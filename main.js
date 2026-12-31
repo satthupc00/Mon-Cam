@@ -7,6 +7,7 @@ const { Recorder, BT709 } = require('./lib/recorder');
 const { run, probe, ffmpegPath, ffEnv } = require('./lib/ff');
 const { joinFiles, muxSegment, addCover } = require('./lib/compose');
 const { renderSegments, makeGif, cleanSegs } = require('./lib/segments');
+const { grabHdr } = require('./lib/hdrgrab');
 
 const APP_TITLE = 'Mon Cam';
 const HEADER_H = 58;
@@ -180,6 +181,43 @@ async function grabChromium(displays) {
   }
   return { out, log };
 }
+// Màn đang bật HDR? (Chromium báo không gian màu tuyến tính scRGB / PQ / HLG cho màn HDR)
+function isHdrDisplay(d) { return /linear|scrgb|pq|hlg|2084|hdr/i.test(String(d.colorSpace || '')) || (d.depthPerComponent || 8) > 8; }
+// Chụp các màn HDR bằng khung 16-bit rồi đổi màu đúng như mắt thấy (lib/hdrgrab.js).
+// ddagrab đánh số màn theo DXGI, không cho toạ độ → ghép với màn Electron theo kích thước; trùng cỡ thì so ảnh nhỏ với ảnh gdigrab.
+async function grabHdrDisplays(displays, want, sdr, log) {
+  const out = displays.map(() => null), shots = [];
+  // chụp mọi màn cùng lúc (không chờ lần lượt) cho nhanh
+  const t0 = Date.now();
+  await Promise.all(Array.from({ length: Math.min(8, displays.length) }, (_, k) => grabHdr(k)
+    .then(g => { shots.push({ k, ...g }); log.push(`HDR16 màn DXGI ${k}: ${g.w}x${g.h} · ${g.info}`); })
+    .catch(e => log.push(`HDR16 màn DXGI ${k}: lỗi ${shortErr(e)}`))));
+  shots.sort((a, b) => a.k - b.k);
+  log.push(`HDR16 chụp xong sau ${Date.now() - t0} ms`);
+  const tiny = img => { try { const b = img.resize({ width: 32, height: 18, quality: 'good' }).toBitmap(); const v = []; for (let i = 0; i < b.length; i += 4) v.push(b[i] + b[i + 1] + b[i + 2]); return v; } catch { return null; } };
+  const used = new Set();
+  displays.forEach((d, i) => {
+    if (!want[i]) return;
+    const p = physSize(d);
+    const cands = shots.filter(s => !used.has(s.k) && Math.abs(s.w - p.w) <= 2 && Math.abs(s.h - p.h) <= 2);
+    let pick = cands[0];
+    if (cands.length > 1 && sdr[i]) {   // trùng cỡ: chọn ảnh giống ảnh gdigrab nhất
+      const ref = tiny(nativeImage.createFromDataURL(sdr[i]));
+      let best = Infinity;
+      for (const c of cands) {
+        const v = tiny(nativeImage.createFromBitmap(c.bgra, { width: c.w, height: c.h }));
+        if (!ref || !v) continue;
+        let dsum = 0; for (let j = 0; j < v.length; j++) dsum += Math.abs(v[j] - ref[j]);
+        if (dsum < best) { best = dsum; pick = c; }
+      }
+    }
+    if (!pick) { log.push(`${d.id}: HDR16 không có ảnh cỡ ${p.w}x${p.h}`); return; }
+    used.add(pick.k);
+    out[i] = nativeImage.createFromBitmap(pick.bgra, { width: pick.w, height: pick.h }).toDataURL();
+    log.push(`${d.id}: dùng ảnh HDR16 (DXGI ${pick.k})`);
+  });
+  return out;
+}
 // Nhật ký ngắn mỗi lần chụp (để tìm nguyên nhân khi ảnh bị mờ): %APPDATA%/Mon Cam/shot-log.txt, giữ 60 dòng
 function shotLog(lines) {
   try {
@@ -261,10 +299,18 @@ async function startSelection(opts = {}) {
   let grabs = displays.map(() => null), log = [];
   const t0 = Date.now();
   let how = 'Chromium';
+  if (opts.shot) log.push('màn: ' + displays.map(d => `${d.id} ${d.colorSpace || '?'} ${d.depthPerComponent || '?'}bit${isHdrDisplay(d) ? ' (HDR)' : ''}`).join(' | '));
   if (isWin && opts.shot && settings.hdrShot !== false) {
     how = 'chuẩn màu (gdigrab)';
-    grabs = await Promise.all(displays.map(d => grabDisplay(d).catch(() => null)));
-    log.push('chuẩn màu: gdigrab ' + grabs.map(g => g ? 'ok' : 'lỗi').join(','));
+    const hdr = displays.map(isHdrDisplay);
+    // màn HDR: thử chụp khung 16-bit rồi đổi màu (gdigrab trên màn HDR thật vẫn có thể bị chói); chạy song song với gdigrab
+    const [gdi, h16] = await Promise.all([
+      Promise.all(displays.map(d => grabDisplay(d).catch(() => null))),
+      hdr.some(Boolean) ? grabHdrDisplays(displays, hdr, displays.map(() => null), log).catch(e => { log.push('HDR16 lỗi: ' + shortErr(e)); return []; }) : Promise.resolve([]),
+    ]);
+    grabs = displays.map((d, i) => h16[i] || gdi[i]);
+    if (h16.some(Boolean)) how = 'chuẩn màu (HDR16 + gdigrab)';
+    log.push('chuẩn màu: gdigrab ' + gdi.map(g => g ? 'ok' : 'lỗi').join(','));
   }
   if (grabs.some(g => !g)) {
     const c = await grabChromium(displays);
@@ -286,7 +332,9 @@ async function startSelection(opts = {}) {
   if (opts.shot) { log.push(`chụp nền xong sau ${Date.now() - t0} ms · cách: ${how}`); shotLog(log); }
   const cursorId = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id;
   return new Promise(resolve => {
+    if (opts.shot) { shotActive = true; armCtrlWatch(true); }
     const done = res => {
+      if (shotActive) { shotActive = false; armCtrlWatch(false); }
       overlays.forEach(parkOverlay); overlays = [];
       selecting = null;
       ['sel:done', 'sel:cancel', 'sel:clear-others', 'shot:done', 'sel:ready', 'sel:arm'].forEach(c => ipcMain.removeAllListeners(c));
@@ -639,7 +687,7 @@ function stopKeyCast() { kcDip = null; releaseHook(); }
 let armWin = null;
 // Nhấn đúp Ctrl khi khung chờ quay đang mở → bật/tắt chế độ vẽ vùng mới (khung bấm xuyên qua nên không tự nhận phím).
 // Chỉ tính 2 lần nhấn Ctrl "trơn" (không kèm phím / click khác, nhả nhanh) cách nhau < 0.4 s → giữ Ctrl bình thường không bị chiếm
-let armCtrlListening = false, armHookStarted = false, armDraw = false;
+let armCtrlListening = false, armHookStarted = false, armDraw = false, shotActive = false;
 function armCtrlWatch(on) {
   try {
     if (!hook) hook = require('uiohook-napi');
@@ -648,12 +696,17 @@ function armCtrlWatch(on) {
       const K = hook.UiohookKey, isCtrl = k => k === K.Ctrl || k === K.CtrlRight;
       let down = false, start = 0, clean = true, lastTap = 0;
       hook.uIOhook.on('keydown', ev => {
-        if (!armWin || armWin.isDestroyed()) return;
+        const armOn = armWin && !armWin.isDestroyed();
+        if (!armOn && !shotActive) return;
         const now = Date.now();
         if (!isCtrl(ev.keycode)) { clean = false; lastTap = 0; return; }
         if (down) return;                       // giữ phím: bỏ qua lặp phím
         down = true; start = now; clean = true;
-        if (lastTap && now - lastTap < 400) { lastTap = 0; armWin.webContents.send('arm:draw', !armDraw); }
+        if (lastTap && now - lastTap < 400) {
+          lastTap = 0;
+          if (armOn) armWin.webContents.send('arm:draw', !armDraw);
+          else overlays.forEach(o => { if (!o.isDestroyed()) o.webContents.send('sel:dbl'); });   // chụp ảnh
+        }
       });
       hook.uIOhook.on('keyup', ev => {
         if (!isCtrl(ev.keycode)) return;
@@ -864,6 +917,7 @@ function gifSourceOf(file) {
 
 // ---------- IPC ----------
 function setupIpc() {
+  ipcMain.on('shot:dbg', (e, t) => shotLog([String(t).slice(0, 200)]));
   ipcMain.handle('settings:get', () => settings);
   ipcMain.handle('settings:set', (e, patch) => { settings = { ...settings, ...patch }; saveSettings(); if ('launchAtLogin' in patch) applyLoginItem(); return settings; });
   ipcMain.handle('app:info', () => ({ version: app.getVersion(), packaged: app.isPackaged }));
