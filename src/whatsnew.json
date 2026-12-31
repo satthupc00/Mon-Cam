@@ -1,9 +1,11 @@
 {
-  "version": "2.6.5",
+  "version": "2.6.6",
   "date": "2026-12-31",
   "new": [],
-  "improved": [],
+  "improved": [
+    "Chụp ảnh: bỏ giữ Ctrl + kéo, chỉ còn nhấn đúp Ctrl để vẽ vùng mới (giữ Ctrl kéo trong vùng = di chuyển như thường)"
+  ],
   "fixed": [
-    "Chụp ảnh: nhấn đúp Ctrl bị copy ảnh luôn trên máy có app từ điển / dịch nhanh (app đó tự gửi Ctrl+C) — giờ bỏ qua Ctrl+C đến ngay sau nhấn đúp Ctrl"
+    "Khung chờ quay: nhấn đúp Ctrl không ăn trên máy có app từ điển / dịch nhanh (app đó gửi thêm Ctrl làm chế độ vẽ bị tắt ngay)"
   ]
 }

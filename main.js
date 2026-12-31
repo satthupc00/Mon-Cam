@@ -694,7 +694,9 @@ function armCtrlWatch(on) {
     if (!armCtrlListening) {
       armCtrlListening = true;
       const K = hook.UiohookKey, isCtrl = k => k === K.Ctrl || k === K.CtrlRight;
-      let down = false, start = 0, clean = true, lastTap = 0;
+      // cool: sau 1 lần nhận nhấn đúp thì bỏ qua Ctrl trong 0.7 s (app từ điển / dịch nhanh hay tự gửi thêm Ctrl+C
+      // ngay sau nhấn đúp → nếu không chặn sẽ bị tính thành nhấn đúp lần nữa và tắt ngay chế độ vừa bật)
+      let down = false, start = 0, clean = true, lastTap = 0, cool = 0, skipUp = false;
       hook.uIOhook.on('keydown', ev => {
         const armOn = armWin && !armWin.isDestroyed();
         if (!armOn && !shotActive) return;
@@ -702,8 +704,9 @@ function armCtrlWatch(on) {
         if (!isCtrl(ev.keycode)) { clean = false; lastTap = 0; return; }
         if (down) return;                       // giữ phím: bỏ qua lặp phím
         down = true; start = now; clean = true;
+        if (now < cool) { clean = false; return; }
         if (lastTap && now - lastTap < 400) {
-          lastTap = 0;
+          lastTap = 0; cool = now + 700; skipUp = true;
           if (armOn) armWin.webContents.send('arm:draw', !armDraw);
           else overlays.forEach(o => { if (!o.isDestroyed()) o.webContents.send('sel:dbl'); });   // chụp ảnh
         }
@@ -711,7 +714,8 @@ function armCtrlWatch(on) {
       hook.uIOhook.on('keyup', ev => {
         if (!isCtrl(ev.keycode)) return;
         down = false;
-        lastTap = clean && Date.now() - start < 350 ? Date.now() : 0;
+        if (skipUp) { skipUp = false; lastTap = 0; return; }   // nhả phím của lần nhấn thứ 2 không tính là 1 lần nhấn mới
+        lastTap = clean && Date.now() - start < 350 && Date.now() >= cool ? Date.now() : 0;
       });
       hook.uIOhook.on('mousedown', () => { clean = false; lastTap = 0; });
     }

@@ -241,8 +241,8 @@ function confirm(full) {
 // --- chuột ---
 addEventListener('pointerdown', e => {
   if (e.button !== 0 || bar.contains(e.target) || e.target.closest('.ann-text')) return;
-  // Chụp ảnh: nhấn đúp Ctrl (hoặc giữ Ctrl) rồi kéo = vẽ vùng chọn mới ở bất cứ đâu, kể cả bên trong vùng cũ / đang cầm bút
-  if (cfg.shot && (e.ctrlKey || drawMode)) {
+  // Chụp ảnh: nhấn đúp Ctrl rồi kéo = vẽ vùng chọn mới ở bất cứ đâu, kể cả bên trong vùng cũ / đang cầm bút
+  if (cfg.shot && drawMode) {
     $('hint').style.opacity = 0;
     drag = { mode: 'new', ctrl: true, sx: e.clientX, sy: e.clientY, orig: sel ? { ...sel } : null };
     sel = null; api.send('sel:clear-others');
@@ -349,10 +349,9 @@ addEventListener('keydown', e => {
   }
 });
 
-// Giữ Ctrl khi chụp ảnh: con trỏ thành dấu + ở mọi chỗ (báo là kéo sẽ ra vùng mới)
-// Nhấn đúp Ctrl = chế độ vẽ vùng mới (kéo 1 lần là xong; Esc hoặc nhấn đúp lần nữa để thôi). Giữ Ctrl + kéo vẫn dùng được
+// Nhấn đúp Ctrl = chế độ vẽ vùng mới (kéo 1 lần là xong; Esc hoặc nhấn đúp lần nữa để thôi)
 let drawMode = false, ctrlHeld = false;
-const curCls = () => document.body.classList.toggle('ctrl-new', !!(cfg && cfg.shot && (ctrlHeld || drawMode)));
+const curCls = () => document.body.classList.toggle('ctrl-new', !!(cfg && cfg.shot && drawMode));
 function setDraw(on) { drawMode = !!on && !!(cfg && cfg.shot); curCls(); }
 // nhấn đúp Ctrl: báo từ 2 nguồn (phím của cửa sổ này + bắt phím toàn hệ thống ở main) → gộp lại, chỉ đổi 1 lần
 let lastDbl = 0;
@@ -363,7 +362,7 @@ function dblCtrl(src) {
 }
 api.on('sel:dbl', () => dblCtrl('hệ thống'));
 {
-  let down = false, start = 0, clean = true, lastTap = 0;
+  let down = false, start = 0, clean = true, lastTap = 0, cool = 0, skipUp = false;
   addEventListener('keydown', e => {
     ctrlHeld = e.ctrlKey; curCls();
     if (!cfg || !cfg.shot) return;
@@ -371,13 +370,15 @@ api.on('sel:dbl', () => dblCtrl('hệ thống'));
     if (e.key !== 'Control') { clean = false; lastTap = 0; return; }
     if (down) return;
     down = true; start = Date.now(); clean = true;
-    if (lastTap && start - lastTap < 400) { lastTap = 0; dblCtrl('phím'); }
+    if (start < cool) { clean = false; return; }
+    if (lastTap && start - lastTap < 400) { lastTap = 0; cool = start + 700; skipUp = true; dblCtrl('phím'); }
   }, true);
   addEventListener('keyup', e => {
     ctrlHeld = e.ctrlKey; curCls();
     if (e.key !== 'Control') return;
     down = false;
-    lastTap = clean && Date.now() - start < 350 ? Date.now() : 0;
+    if (skipUp) { skipUp = false; lastTap = 0; return; }
+    lastTap = clean && Date.now() - start < 350 && Date.now() >= cool ? Date.now() : 0;
   }, true);
   addEventListener('pointerdown', () => { clean = false; lastTap = 0; }, true);
   addEventListener('blur', () => { ctrlHeld = false; down = false; lastTap = 0; curCls(); });
