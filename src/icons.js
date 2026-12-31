@@ -31,6 +31,7 @@ const ICONS = {
   rect:'<rect x="4" y="6" width="16" height="12" rx="1.5"/>',
   text:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
   pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
+  eraser:'<path d="M7 20l-3.6-3.6a2 2 0 0 1 0-2.8L13.6 3.4a2 2 0 0 1 2.8 0l4.2 4.2a2 2 0 0 1 0 2.8L11 20z"/><path d="M20 20H7M8.5 8.5l7 7"/>',
   hl:'<path d="M9 11l6 6M4 20l3-1 10-10-3-3L4 16z"/><path d="M14 20h6"/>',
   blur:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h2v2H8zM12 8h2v2h-2zM8 12h2v2H8zM14 12h2v2h-2zM10 14h2v2h-2z" fill="currentColor" stroke="none"/>',
   undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',

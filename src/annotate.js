@@ -1,9 +1,11 @@
-// Vẽ ghi chú lên ảnh chụp: mũi tên, khung, chữ, bút vẽ, bút tô sáng, làm mờ.
+// Vẽ ghi chú lên ảnh chụp: mũi tên, khung, chữ, bút vẽ, bút tô sáng, làm mờ, tẩy (xoá nét đã vẽ, không đụng ảnh chụp).
 // Toạ độ lưu theo DIP của cửa sổ chọn vùng; khi xuất ảnh thì nhân theo độ phân giải thật.
 const Ann = {
-  tool: null, color: '#FF0000', size: 0, items: [], cur: null, img: null, textEl: null,
-  K: [1, 2, 3.3],          // độ dày nét theo 3 nấc: mảnh / dày / rất dày
-  TS: [22, 32, 46],        // cỡ chữ theo 3 nấc
+  tool: null, color: '#FF0000', size: 0, k: 1, items: [], cur: null, img: null, textEl: null,
+  K: [1, 2, 3.3],          // độ dày nét theo 3 nấc: mảnh / dày / rất dày (lăn chuột chỉnh liên tục: this.k)
+  fs(k = this.k) { return Math.round(22 * Math.pow(k, 0.62)); },   // cỡ chữ theo độ dày (1 → 22, 2 → 34, 3.3 → 46)
+  // đường kính cọ (điểm) của từng công cụ theo độ dày k — dùng cho vòng tròn báo cỡ
+  width(t = this.tool, k = this.k) { return ({ pen: 3, hl: 18, erase: 16, line: 4, arrow: 4, rect: 3 })[t] * k || 0; },
   canvas: null, ctx: null, sel: () => null, onChange: () => {},
   base: () => [innerWidth, innerHeight],   // kích thước màn (điểm) mà ảnh nền phủ kín
 
@@ -24,9 +26,9 @@ const Ann = {
 
   down(e) {
     if (!this.tool || !this.inside(e.clientX, e.clientY)) return false;
-    const x = e.clientX, y = e.clientY, c = this.color, k = this.K[this.size];
+    const x = e.clientX, y = e.clientY, c = this.color, k = this.k;
     if (this.tool === 'text') { this.startText(x, y); return true; }
-    if (this.tool === 'pen' || this.tool === 'hl') this.cur = { t: this.tool, pts: [[x, y]], c, k };
+    if (this.tool === 'pen' || this.tool === 'hl' || this.tool === 'erase') this.cur = { t: this.tool, pts: [[x, y]], c, k };
     else this.cur = { t: this.tool, x1: x, y1: y, x2: x, y2: y, c, k };
     this.redraw();
     return true;
@@ -51,7 +53,7 @@ const Ann = {
   up() {
     if (!this.cur) return false;
     const c = this.cur; this.cur = null;
-    const big = c.pts ? c.pts.length > 1 : Math.abs(c.x2 - c.x1) + Math.abs(c.y2 - c.y1) > 4;
+    const big = c.t === 'erase' ? this.items.length > 0 : c.pts ? c.pts.length > 1 : Math.abs(c.x2 - c.x1) + Math.abs(c.y2 - c.y1) > 4;
     if (big) { this.items.push(c); this.onChange(); }
     this.redraw();
     return true;
@@ -63,7 +65,7 @@ const Ann = {
     this.commitText();
     const t = document.createElement('div');
     t.className = 'ann-text'; t.contentEditable = 'plaintext-only';
-    const fs = this.TS[this.size];
+    const fs = this.fs();
     t.style.left = x + 'px'; t.style.top = (y - fs * .65) + 'px'; t.style.color = this.color; t.style.fontSize = fs + 'px'; t.dataset.fs = fs;
     document.body.appendChild(t);
     this.textEl = t;
@@ -117,6 +119,11 @@ const Ann = {
         g.lineTo(it.x2 - hl * Math.cos(ang - .45), it.y2 - hl * Math.sin(ang - .45));
         g.lineTo(it.x2 - hl * Math.cos(ang + .45), it.y2 - hl * Math.sin(ang + .45));
         g.closePath(); g.fill(); g.lineWidth = 2; g.stroke();
+      } else if (it.t === 'erase') {   // tẩy: đục thủng các nét đã vẽ ở lớp ghi chú (ảnh chụp nằm ở lớp dưới, không bị ảnh hưởng)
+        g.globalCompositeOperation = 'destination-out'; g.strokeStyle = '#000';
+        g.lineWidth = 16 * (it.k || 1);
+        const [x0, y0] = it.pts[0];
+        g.beginPath(); g.moveTo(x0, y0); it.pts.forEach(([x, y], i) => i && g.lineTo(x, y)); if (it.pts.length === 1) g.lineTo(x0 + 0.01, y0); g.stroke();
       } else if (it.t === 'pen' || it.t === 'hl') {
         g.lineWidth = (it.t === 'hl' ? 18 : 3) * (it.k || 1);
         if (it.t === 'hl') { g.globalAlpha = .38; g.lineCap = 'butt'; }
@@ -153,8 +160,12 @@ const Ann = {
     g.imageSmoothingEnabled = false;
     g.drawImage(img, sx, sy, W, H, 0, 0, W, H);
     g.imageSmoothingEnabled = true;
-    g.setTransform(kx, 0, 0, ky, -sx, -sy);
-    this.render(g, this.items);
+    // ghi chú vẽ ở lớp riêng rồi mới chồng lên ảnh (để tẩy chỉ xoá nét vẽ, không xoá ảnh)
+    const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
+    const lg = layer.getContext('2d');
+    lg.setTransform(kx, 0, 0, ky, -sx, -sy);
+    this.render(lg, this.items);
+    g.drawImage(layer, 0, 0);
     this.diag = { win: [innerWidth, innerHeight], dpr: devicePixelRatio, img: [img.naturalWidth, img.naturalHeight], crop: [sx, sy, W, H], sel: [s.x, s.y, s.w, s.h].map(v => +v.toFixed(2)) };
     return { url: c.toDataURL('image/png'), w: W, h: H };
   },

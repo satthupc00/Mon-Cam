@@ -1,11 +1,12 @@
 {
-  "version": "2.6.2",
+  "version": "2.6.3",
   "date": "2026-12-31",
   "new": [
-    "Chụp ảnh: nhấn đúp Ctrl để vẽ vùng chọn mới ở bất cứ đâu (kể cả trong vùng cũ, đang cầm bút) — kéo 1 lần là xong, Esc để thôi"
+    "Chụp ảnh: thêm cục tẩy (phím E) — tẩy tới đâu mất nét vẽ tới đó, ảnh chụp không bị ảnh hưởng, Ctrl+Z để hoàn tác",
+    "Lăn chuột khi đang cầm công cụ để chỉnh cỡ cọ liên tục: bút vẽ, đường thẳng, mũi tên, khung, tẩy và cỡ chữ (có vòng tròn báo cỡ)"
   ],
   "improved": [
-    "Khung chờ quay: bỏ dòng hướng dẫn cho gọn"
+    "Nhớ cỡ cọ lần trước"
   ],
   "fixed": []
 }

@@ -28,6 +28,7 @@ html,body{background:#000;cursor:crosshair}
 .sel.drawing .h{pointer-events:auto}
 body.tool-on{cursor:crosshair}
 body.tool-text{cursor:text}
+.brush{position:fixed;display:none;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.55);transform:translate(-50%,-50%);pointer-events:none;z-index:50}
 body.ctrl-new,body.ctrl-new .sel,body.ctrl-new .h{cursor:crosshair}
 .tool{width:32px;height:32px;border-radius:6px;border:1px solid transparent;background:none;display:grid;place-items:center;cursor:pointer;color:var(--text);padding:0}
 .tool svg{width:16px;height:16px}
@@ -74,15 +75,17 @@ body.ctrl-new,body.ctrl-new .sel,body.ctrl-new .h{cursor:crosshair}
   <button class="tool" data-tool="rect" title="Khung (R) · giữ Shift = vuông" data-i="rect"></button>
   <button class="tool" data-tool="text" title="Chữ (T)" data-i="text"></button>
   <button class="tool" data-tool="blur" title="Làm mờ (B)" data-i="blur"></button>
+  <button class="tool" data-tool="erase" title="Tẩy nét đã vẽ (E) · lăn chuột = đổi cỡ" data-i="eraser"></button>
   <span class="hdiv"></span>
   <span class="szwrap">
-    <button class="tool" id="sizeBtn" title="Độ dày nét (1 · 2 · 3)"><i class="dot"></i></button>
+    <button class="tool" id="sizeBtn" title="Độ dày nét (1 · 2 · 3) · lăn chuột khi đang cầm công cụ = chỉnh liên tục"><i class="dot"></i></button>
     <span class="flyout" id="sizes" hidden></span>
   </span>
   <label class="swatch custom one" id="colorBtn" title="Chọn màu"><input type="color" id="colorInp" value="#FF0000"></label>
   <span class="hdiv"></span>
   <button class="tool" id="saveBtn" title="Lưu ảnh PNG + copy (Ctrl+S)" data-i="save"></button>
 </div>
+<div class="brush" id="brush"></div>
 <div class="loupe" id="loupe"><canvas id="lc" width="120" height="120"></canvas><span id="lpos"></span></div>
 <script src="icons.js"></script>
 <script src="annotate.js"></script>

@@ -54,7 +54,7 @@ api.on('sel:reset', () => {
 api.on('sel:clear', () => { sel = null; draw(); });
 
 // ---------- chế độ chụp ảnh ----------
-const TOOL_KEYS = { a: 'arrow', l: 'line', r: 'rect', t: 'text', p: 'pen', b: 'blur' };
+const TOOL_KEYS = { a: 'arrow', l: 'line', r: 'rect', t: 'text', p: 'pen', b: 'blur', e: 'erase' };
 const SIZE_NAMES = ['Nét mảnh', 'Nét dày', 'Nét rất dày'];
 let shotReady = false, SHOT_HINT = '';
 function setupShot() {
@@ -85,7 +85,8 @@ function setupShot() {
     sz.classList.toggle('left', bar.getBoundingClientRect().left < (sel ? sel.x : 0));
   };
   addEventListener('pointerdown', e => { if (!e.target.closest('.szwrap')) sz.hidden = true; }, true);
-  setSize(0);
+  let k0 = 1; try { k0 = +localStorage.getItem('shotK') || 1; } catch {}
+  setK(k0);
   bar.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(Ann.tool === b.dataset.tool ? null : b.dataset.tool));
   $('saveBtn').onclick = () => doShot(true);
   Ann.init(img, () => sel, () => {});
@@ -97,18 +98,45 @@ function setColor(c) {
   if (Ann.textEl) Ann.textEl.style.color = c;
   try { localStorage.setItem('shotColor', c); } catch {}
 }
-function setSize(i) {
-  const d = [4, 8, 13][i], dot = document.querySelector('#sizeBtn .dot');
+function setSize(i) { setK(Ann.K[i]); }
+// độ dày nét liên tục (lăn chuột): 0.5× … 8×
+function setK(k) {
+  k = Math.min(8, Math.max(0.5, Math.round(k * 100) / 100));
+  Ann.k = k;
+  const i = Ann.K.findIndex(v => Math.abs(v - k) < 0.01); Ann.size = i < 0 ? Ann.size : i;
+  const d = Math.round(Math.min(18, Math.max(3, 2 + k * 3.3))), dot = document.querySelector('#sizeBtn .dot');
   if (dot) { dot.style.width = d + 'px'; dot.style.height = d + 'px'; }
-  Ann.size = i;
   $('sizes').querySelectorAll('.sizebtn').forEach(b => b.classList.toggle('on', +b.dataset.s === i));
+  if (Ann.textEl) { const fs = Ann.fs(); Ann.textEl.style.fontSize = fs + 'px'; Ann.textEl.dataset.fs = fs; }
+  try { localStorage.setItem('shotK', k); } catch {}
 }
+// vòng tròn báo cỡ cọ theo con trỏ: bút / tô sáng / tẩy luôn hiện; công cụ khác hiện thoáng khi lăn chuột
+const brush = $('brush'); let brushT = 0, bx = -99, by = -99;
+function showBrush(x, y, flash) {
+  if (x !== undefined) { bx = x; by = y; }
+  const t = Ann.tool, w = Ann.width();
+  const always = t === 'pen' || t === 'hl' || t === 'erase';
+  const on = cfg.shot && t && w && sel && !drag && Ann.inside(bx, by) && (always || flash || Date.now() < brushT);
+  if (flash) brushT = Date.now() + 700;
+  if (!on) { brush.style.display = 'none'; return; }
+  const d = Math.max(4, w);
+  Object.assign(brush.style, { display: 'block', left: bx + 'px', top: by + 'px', width: d + 'px', height: d + 'px' });
+  if (flash) setTimeout(() => showBrush(), 720);
+}
+addEventListener('pointermove', e => showBrush(e.clientX, e.clientY));
+addEventListener('wheel', e => {
+  if (!cfg.shot || !sel || (!Ann.tool && !Ann.textEl)) return;
+  e.preventDefault();
+  setK(Ann.k * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+  showBrush(e.clientX, e.clientY, true);
+}, { passive: false });
 function setTool(t) {
   Ann.commitText();
   Ann.tool = t;
   bar.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
   document.body.classList.toggle('tool-on', !!t);
   document.body.classList.toggle('tool-text', t === 'text');
+  showBrush();
   draw();
 }
 function doShot(save) {
