@@ -322,7 +322,17 @@ addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('.ann-text')) return;
   if (cfg.shot) {
     const k = e.key.toLowerCase();
-    if (e.ctrlKey && k === 'c') { doShot(false, 'Ctrl+C'); e.preventDefault(); return; }
+    if (e.ctrlKey && k === 'c') {
+      // vài app từ điển / dịch nhanh có tính năng "nhấn đúp Ctrl" và tự gửi Ctrl+C để copy chữ → Ctrl+C đến sát lúc
+      // nhấn đúp Ctrl thì bỏ qua (chờ 1 chút để biết có phải nhấn đúp không)
+      e.preventDefault();
+      if (Date.now() - lastDbl < 800) { api.send('shot:dbg', 'bỏ qua Ctrl+C (đến ngay sau nhấn đúp Ctrl — có thể do app khác gửi)'); return; }
+      setTimeout(() => {
+        if (Date.now() - lastDbl < 800) { api.send('shot:dbg', 'bỏ qua Ctrl+C (đến ngay sau nhấn đúp Ctrl — có thể do app khác gửi)'); return; }
+        doShot(false, 'Ctrl+C');
+      }, 200);
+      return;
+    }
     if (e.ctrlKey && k === 's') { doShot(true, 'Ctrl+S'); e.preventDefault(); return; }
     if (e.ctrlKey && k === 'z') { Ann.undo(); e.preventDefault(); return; }
     if (sel && !e.ctrlKey && !e.altKey && ['1', '2', '3'].includes(k)) { setSize(+k - 1); return; }
