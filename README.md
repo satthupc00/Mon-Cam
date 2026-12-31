@@ -3,7 +3,7 @@
 App quay màn hình cho Windows (giống Bandicam), by Mondiro.
 
 - Màn chính chỉ 2 nút: Chọn vùng quay (Ctrl+PrtSc) và Chọn vùng chụp (PrtSc)
-- Ctrl+PrtSc mở khung chờ quay, vẫn thao tác được bên dưới; giữ Ctrl + kéo để vẽ vùng mới
+- Ctrl+PrtSc mở khung chờ quay, vẫn thao tác được bên dưới; nhấn đúp Ctrl để vẽ vùng mới
 - Xuất MP4 15/30/60 fps hoặc GIF
 - Chất lượng Nhẹ · Vừa · Cao · **Rất cao** (quay xong tự phóng x2, máy nào cũng mở được) · **Siêu nét** (4:4:4: chữ nhỏ nét như màn hình; vài trình phát cũ như Windows Media Player không mở được) — mục Edit có nút "Lưu bản thường" để xuất bản dễ mở khi gửi người khác
 - Bật/tắt con trỏ chuột, hiệu ứng click, âm thanh máy (trong Cài đặt)

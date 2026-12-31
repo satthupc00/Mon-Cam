@@ -637,17 +637,30 @@ function stopKeyCast() { kcDip = null; releaseHook(); }
 // Cửa sổ trong suốt phủ màn hình: tối 50% quanh vùng chọn + khung đỏ + thanh nút.
 // Chuột bấm xuyên qua (setIgnoreMouseEvents + forward), chỉ thanh nút / nút kéo mép mới nhận chuột.
 let armWin = null;
-// Giữ Ctrl khi khung chờ quay đang mở → báo cho khung (khung bấm xuyên qua nên không tự nhận phím)
-let armCtrlListening = false, armHookStarted = false;
+// Nhấn đúp Ctrl khi khung chờ quay đang mở → bật/tắt chế độ vẽ vùng mới (khung bấm xuyên qua nên không tự nhận phím).
+// Chỉ tính 2 lần nhấn Ctrl "trơn" (không kèm phím / click khác, nhả nhanh) cách nhau < 0.4 s → giữ Ctrl bình thường không bị chiếm
+let armCtrlListening = false, armHookStarted = false, armDraw = false;
 function armCtrlWatch(on) {
   try {
     if (!hook) hook = require('uiohook-napi');
     if (!armCtrlListening) {
       armCtrlListening = true;
       const K = hook.UiohookKey, isCtrl = k => k === K.Ctrl || k === K.CtrlRight;
-      const tell = v => ev => { if (isCtrl(ev.keycode) && armWin && !armWin.isDestroyed()) armWin.webContents.send('arm:ctrl', v); };
-      hook.uIOhook.on('keydown', tell(true));
-      hook.uIOhook.on('keyup', tell(false));
+      let down = false, start = 0, clean = true, lastTap = 0;
+      hook.uIOhook.on('keydown', ev => {
+        if (!armWin || armWin.isDestroyed()) return;
+        const now = Date.now();
+        if (!isCtrl(ev.keycode)) { clean = false; lastTap = 0; return; }
+        if (down) return;                       // giữ phím: bỏ qua lặp phím
+        down = true; start = now; clean = true;
+        if (lastTap && now - lastTap < 400) { lastTap = 0; armWin.webContents.send('arm:draw', !armDraw); }
+      });
+      hook.uIOhook.on('keyup', ev => {
+        if (!isCtrl(ev.keycode)) return;
+        down = false;
+        lastTap = clean && Date.now() - start < 350 ? Date.now() : 0;
+      });
+      hook.uIOhook.on('mousedown', () => { clean = false; lastTap = 0; });
     }
     if (on && !hookOn) { hook.uIOhook.start(); hookOn = true; armHookStarted = true; }
     if (!on && armHookStarted) { armHookStarted = false; releaseHook(); }
@@ -666,6 +679,7 @@ function armRegion(d, rect, cursor, audio) {
     w.setAlwaysOnTop(true, 'screen-saver');
     w.setBounds(d.bounds);
     w.setIgnoreMouseEvents(true, { forward: true });
+    armDraw = false;
     armCtrlWatch(true);
     w.loadFile(page('armed.html'));
     w.webContents.once('did-finish-load', () => {
@@ -676,10 +690,10 @@ function armRegion(d, rect, cursor, audio) {
     const finish = res => {
       if (settled) return;          // đóng cửa sổ cũng bắn 'closed' → chỉ nhận kết quả đầu tiên
       settled = true;
-      ['arm:hit', 'arm:go', 'arm:cancel', 'arm:redo'].forEach(c => ipcMain.removeAllListeners(c));
+      ['arm:hit', 'arm:go', 'arm:cancel', 'arm:redo', 'arm:mode'].forEach(c => ipcMain.removeAllListeners(c));
       try { globalShortcut.unregister('Escape'); } catch {}
       if (armWin === w) armWin = null;
-      armCtrlWatch(false);
+      armCtrlWatch(false); armDraw = false;
       resolve(res);
       if (!w.isDestroyed()) w.destroy();
     };
@@ -687,8 +701,9 @@ function armRegion(d, rect, cursor, audio) {
     ipcMain.on('arm:go', (e, r) => finish(r));
     ipcMain.on('arm:cancel', () => finish(null));
     ipcMain.on('arm:redo', () => finish({ redo: true }));
-    // khung bấm xuyên qua nên không nhận phím → giữ phím Esc chỉ trong lúc khung đang mở
-    try { globalShortcut.register('Escape', () => finish(null)); } catch {}
+    ipcMain.on('arm:mode', (e, on) => { armDraw = !!on; });
+    // khung bấm xuyên qua nên không nhận phím → giữ phím Esc chỉ trong lúc khung đang mở. Đang vẽ vùng mới: Esc chỉ thoát chế độ vẽ
+    try { globalShortcut.register('Escape', () => { if (armDraw && !w.isDestroyed()) w.webContents.send('arm:draw', false); else finish(null); }); } catch {}
     w.on('closed', () => finish(null));
   });
 }

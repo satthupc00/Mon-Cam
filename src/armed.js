@@ -2,7 +2,7 @@ hydrateIcons();
 const $ = id => document.getElementById(id);
 const selEl = $('sel'), tag = $('tag'), bar = $('bar');
 let cfg = { scale: 1, cursor: true, audio: true, gif: false };
-let sel = null, drag = null, hit = false, ctrl = false;
+let sel = null, drag = null, hit = false;
 
 api.on('arm:init', c => { cfg = c; sel = { ...c.rect }; draw(); });
 
@@ -52,21 +52,24 @@ $('go').onclick = () => {
 };
 
 // Chuột chỉ bị giữ lại khi đang ở trên thanh nút / nút kéo mép / nhãn; còn lại bấm xuyên qua
-// Giữ Ctrl: giữ chuột ở mọi chỗ để kéo vẽ vùng mới (kể cả trong vùng cũ). Trạng thái Ctrl do main báo (bắt phím toàn hệ thống),
-// thêm dự phòng từ e.ctrlKey của sự kiện chuột
+// Nhấn đúp Ctrl (main bắt phím toàn hệ thống rồi báo 'arm:draw') = chế độ vẽ vùng mới: giữ chuột ở mọi chỗ, kéo 1 lần là xong.
+// Ngoài chế độ này chuột chỉ bị giữ khi ở trên thanh nút / nút kéo mép / nhãn; còn lại bấm xuyên qua
 const interactive = el => !!(el && el.closest && el.closest('.bar, .h, .tag'));
-let lastEl = null;
+let lastEl = null, drawMode = false;
 function setHit(on) { if (on !== hit) { hit = on; api.send('arm:hit', on); } }
-function refresh() { if (!drag) setHit(ctrl || interactive(lastEl)); document.body.classList.toggle('ctrl-new', ctrl && !(lastEl && lastEl.closest && lastEl.closest('.bar'))); }
-let hookCtrl = false, evCtrl = false;   // 2 nguồn: phím toàn hệ thống (main) + e.ctrlKey của chuột
-function syncCtrl() { const on = hookCtrl || evCtrl; if (on !== ctrl) ctrl = on; refresh(); }
-api.on('arm:ctrl', on => { hookCtrl = !!on; syncCtrl(); });
-addEventListener('mousemove', e => { lastEl = e.target; evCtrl = e.ctrlKey; syncCtrl(); });
-addEventListener('mouseleave', () => { lastEl = null; if (!drag) setHit(ctrl); });
+function refresh() { if (!drag) setHit(drawMode || interactive(lastEl)); }
+function setDraw(on) {
+  drawMode = !!on;
+  document.body.classList.toggle('ctrl-new', drawMode);
+  api.send('arm:mode', drawMode); refresh();
+}
+api.on('arm:draw', setDraw);
+addEventListener('mousemove', e => { lastEl = e.target; refresh(); });
+addEventListener('mouseleave', () => { lastEl = null; if (!drag) setHit(drawMode); });
 
 addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
-  if ((ctrl || e.ctrlKey) && !(e.target.closest && e.target.closest('.bar'))) {
+  if (drawMode && !(e.target.closest && e.target.closest('.bar'))) {
     drag = { mode: 'new', sx: e.clientX, sy: e.clientY, orig: { ...sel } };
     document.body.setPointerCapture(e.pointerId); return;
   }
@@ -92,7 +95,9 @@ addEventListener('pointermove', e => {
 });
 addEventListener('pointerup', e => {
   if (!drag) return;
+  const wasNew = drag.mode === 'new';
   if (!sel || sel.w < 8 || sel.h < 8) sel = drag.orig;
   drag = null; draw();
+  if (wasNew) setDraw(false);   // vẽ xong 1 vùng → về lại bình thường (bấm xuyên qua)
   lastEl = document.elementFromPoint(e.clientX, e.clientY); refresh();
 });
