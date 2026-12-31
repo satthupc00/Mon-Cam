@@ -1,11 +1,11 @@
 {
-  "version": "2.6.1",
+  "version": "2.6.2",
   "date": "2026-12-31",
   "new": [
-    "Quay phim: ở khung chờ quay, nhấn đúp Ctrl để vẽ vùng quay mới (màn tối nhẹ, kéo 1 lần là xong; Esc hoặc nhấn đúp Ctrl lần nữa để thôi)"
+    "Chụp ảnh: nhấn đúp Ctrl để vẽ vùng chọn mới ở bất cứ đâu (kể cả trong vùng cũ, đang cầm bút) — kéo 1 lần là xong, Esc để thôi"
   ],
   "improved": [
-    "Giữ Ctrl không còn bị khung chờ quay chiếm: Ctrl+click, Ctrl+kéo, Ctrl+C… ở các app bên dưới dùng bình thường"
+    "Khung chờ quay: bỏ dòng hướng dẫn cho gọn"
   ],
   "fixed": []
 }

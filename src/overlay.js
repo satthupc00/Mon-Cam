@@ -41,7 +41,7 @@ function resetState() {
   sel = null; drag = null; wins = []; hover = null; downHover = null; hovEl.style.display = 'none';
   Ann.cancelText(); Ann.items = []; Ann.cur = null; Ann.tool = null;
   if (Ann.ctx) Ann.redraw();   // xoá nét vẽ của lần chụp trước
-  document.body.classList.remove('tool-on', 'tool-text');
+  document.body.classList.remove('tool-on', 'tool-text', 'ctrl-new'); if (typeof setDraw === 'function') setDraw(false);
   document.querySelectorAll('[data-tool]').forEach(b => b.classList.remove('on'));
   loupe.style.display = 'none';
   bar.style.display = 'none';
@@ -212,8 +212,8 @@ function confirm(full) {
 // --- chuột ---
 addEventListener('pointerdown', e => {
   if (e.button !== 0 || bar.contains(e.target) || e.target.closest('.ann-text')) return;
-  // Chụp ảnh: giữ Ctrl + kéo = vẽ vùng chọn mới ở bất cứ đâu, kể cả bên trong vùng cũ / đang cầm bút
-  if (cfg.shot && e.ctrlKey) {
+  // Chụp ảnh: nhấn đúp Ctrl (hoặc giữ Ctrl) rồi kéo = vẽ vùng chọn mới ở bất cứ đâu, kể cả bên trong vùng cũ / đang cầm bút
+  if (cfg.shot && (e.ctrlKey || drawMode)) {
     $('hint').style.opacity = 0;
     drag = { mode: 'new', ctrl: true, sx: e.clientX, sy: e.clientY, orig: sel ? { ...sel } : null };
     sel = null; api.send('sel:clear-others');
@@ -257,7 +257,8 @@ addEventListener('pointerup', e => {
   const wasNew = drag.mode === 'new', moved = Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy);
   const orig = drag.orig, ctrl = drag.ctrl;
   drag = null;
-  if (ctrl && (moved < 5 || !sel || sel.w < 8 || sel.h < 8)) { sel = orig; draw(); return; }   // Ctrl + bấm nhầm 1 cái: giữ vùng cũ
+  if (ctrl) setDraw(false);   // vẽ xong 1 vùng mới → thoát chế độ vẽ
+  if (ctrl && (moved < 5 || !sel || sel.w < 8 || sel.h < 8)) { sel = orig; draw(); return; }   // bấm nhầm 1 cái: giữ vùng cũ
   if (wasNew && moved < 5) {
     // bấm 1 cái lên cửa sổ đang được viền đỏ = chọn đúng cửa sổ đó; bấm chỗ trống = cả màn hình
     if (!cfg.shot && downHover) { sel = { ...downHover }; hover = null; downHover = null; }
@@ -309,6 +310,27 @@ addEventListener('keydown', e => {
 });
 
 // Giữ Ctrl khi chụp ảnh: con trỏ thành dấu + ở mọi chỗ (báo là kéo sẽ ra vùng mới)
-const ctrlCur = e => document.body.classList.toggle('ctrl-new', !!(cfg && cfg.shot && e.ctrlKey));
-addEventListener('keydown', ctrlCur, true); addEventListener('keyup', ctrlCur, true);
-addEventListener('blur', () => document.body.classList.remove('ctrl-new'));
+// Nhấn đúp Ctrl = chế độ vẽ vùng mới (kéo 1 lần là xong; Esc hoặc nhấn đúp lần nữa để thôi). Giữ Ctrl + kéo vẫn dùng được
+let drawMode = false, ctrlHeld = false;
+const curCls = () => document.body.classList.toggle('ctrl-new', !!(cfg && cfg.shot && (ctrlHeld || drawMode)));
+function setDraw(on) { drawMode = !!on && !!(cfg && cfg.shot); curCls(); }
+{
+  let down = false, start = 0, clean = true, lastTap = 0;
+  addEventListener('keydown', e => {
+    ctrlHeld = e.ctrlKey; curCls();
+    if (!cfg || !cfg.shot) return;
+    if (e.key === 'Escape' && drawMode) { setDraw(false); e.stopImmediatePropagation(); e.preventDefault(); return; }
+    if (e.key !== 'Control') { clean = false; lastTap = 0; return; }
+    if (down) return;
+    down = true; start = Date.now(); clean = true;
+    if (lastTap && start - lastTap < 400) { lastTap = 0; setDraw(!drawMode); }
+  }, true);
+  addEventListener('keyup', e => {
+    ctrlHeld = e.ctrlKey; curCls();
+    if (e.key !== 'Control') return;
+    down = false;
+    lastTap = clean && Date.now() - start < 350 ? Date.now() : 0;
+  }, true);
+  addEventListener('pointerdown', () => { clean = false; lastTap = 0; }, true);
+  addEventListener('blur', () => { ctrlHeld = false; down = false; lastTap = 0; curCls(); });
+}
