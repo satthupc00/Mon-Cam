@@ -1,4 +1,6 @@
 const { app, BrowserWindow, ipcMain, screen, desktopCapturer, powerMonitor, globalShortcut, shell, session, dialog, clipboard, nativeImage, Tray, Menu } = require('electron');
+// Giữ thư mục dữ liệu từ trước khi đổi tên app, để không mất cài đặt và dữ liệu cũ (KEEP-OLD)
+app.setPath('userData', require('path').join(app.getPath('appData'), 'Mon Cam')); // KEEP-OLD
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -9,7 +11,7 @@ const { joinFiles, muxSegment, addCover } = require('./lib/compose');
 const { renderSegments, makeGif, cleanSegs } = require('./lib/segments');
 const { grabHdr } = require('./lib/hdrgrab');
 
-const APP_TITLE = 'Mon Cam';
+const APP_TITLE = 'M Cam';
 const HEADER_H = 58;
 const isWin = process.platform === 'win32';
 
@@ -81,7 +83,7 @@ function createMain() {
     win.hide();
     if (!settings.trayTipShown && tray) {
       settings.trayTipShown = true; saveSettings();
-      try { tray.displayBalloon({ title: 'Mon Cam vẫn đang chạy', content: 'Bấm PrtSc để chụp ảnh. Chuột phải icon ở khay để quay hoặc thoát hẳn.', iconType: 'info' }); } catch {}
+      try { tray.displayBalloon({ title: 'M Cam vẫn đang chạy', content: 'Bấm PrtSc để chụp ảnh. Chuột phải icon ở khay để quay hoặc thoát hẳn.', iconType: 'info' }); } catch {}
     }
   });
   win.on('closed', () => { win = null; });
@@ -855,9 +857,9 @@ let tray = null, quitting = false;
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'tray.png'));
   tray = new Tray(icon.isEmpty() ? nativeImage.createFromPath(path.join(__dirname, 'src', 'icon.png')).resize({ width: 16, height: 16 }) : icon);
-  tray.setToolTip('Mon Cam · PrtSc chụp ảnh · Ctrl+PrtSc quay');
+  tray.setToolTip('M Cam · PrtSc chụp ảnh · Ctrl+PrtSc quay');
   const menu = Menu.buildFromTemplate([
-    { label: 'Mở Mon Cam', click: showMain },
+    { label: 'Mở M Cam', click: showMain },
     { type: 'separator' },
     { label: 'Chụp ảnh', accelerator: 'PrintScreen', registerAccelerator: false, click: () => startShot() },
     { label: 'Chọn vùng & quay', accelerator: 'CmdOrCtrl+PrintScreen', registerAccelerator: false, click: () => startMode('region') },
@@ -866,13 +868,14 @@ function createTray() {
     { label: 'Mở thư mục video', click: () => { fs.mkdirSync(settings.outDir, { recursive: true }); shell.openPath(settings.outDir); } },
     { label: 'Mở thư mục ảnh chụp', click: () => { fs.mkdirSync(settings.shotDir, { recursive: true }); shell.openPath(settings.shotDir); } },
     { type: 'separator' },
-    { label: 'Thoát Mon Cam', click: () => { quitting = true; app.quit(); } },
+    { label: 'Thoát M Cam', click: () => { quitting = true; app.quit(); } },
   ]);
   tray.setContextMenu(menu);
   tray.on('click', showMain);
 }
 function applyLoginItem() {
   if (!isWin || !app.isPackaged) return;
+  app.setAppUserModelId('electron.app.Mon Cam'); // KEEP-OLD: cùng mã với bản trước khi đổi tên, để mục "chạy cùng Windows" cũ không bị nhân đôi
   try { app.setLoginItemSettings({ openAtLogin: !!settings.launchAtLogin, args: ['--hidden'] }); } catch {}
 }
 
@@ -925,7 +928,6 @@ function setupIpc() {
   ipcMain.handle('settings:get', () => settings);
   ipcMain.handle('settings:set', (e, patch) => { settings = { ...settings, ...patch }; saveSettings(); if ('launchAtLogin' in patch) applyLoginItem(); return settings; });
   ipcMain.handle('app:info', () => ({ version: app.getVersion(), packaged: app.isPackaged }));
-  ipcMain.handle('whatsnew', () => { try { return JSON.parse(fs.readFileSync(page('whatsnew.json'), 'utf8')); } catch { return null; } });
 
   ipcMain.handle('rec:start', (e, mode, extra) => { startMode(mode, extra); });
   ipcMain.handle('win:layout', (e, mode) => setLayout(mode));
@@ -1089,7 +1091,6 @@ app.whenReady().then(() => {
   ['resume', 'unlock-screen'].forEach(ev => { try { powerMonitor.on(ev, renewOverlays); } catch {} });
   applyLoginItem();
   registerKeys();
-  if (app.isPackaged && updater) setTimeout(() => updater.checkForUpdates().catch(() => {}), 3000);
   setTimeout(coverOldClips, 15000);
 });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); keepHook = false; stopClickFx(); stopKeyCast(); });

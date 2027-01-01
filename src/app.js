@@ -759,20 +759,6 @@ try { const t = localStorage.getItem('setTab'); if (t === 'rec' || t === 'shot')
 document.querySelectorAll('#setTabs .tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 $('pickShotDir').onclick = async () => { const d = await api.invoke('files:pickShotDir'); if (d) { S.shotDir = d; renderSettings(); } };
 $('pickDir').onclick = async () => { const d = await api.invoke('files:pickDir'); if (d) { S.outDir = d; renderSettings(); loadRecent(); } };
-$('wnBtn').onclick = openWhatsNew;
-
-async function openWhatsNew() {
-  const w = await api.invoke('whatsnew');
-  const b = $('wnBody');
-  if (!w) { b.innerHTML = '<div class="muted">Không có thông tin.</div>'; openDlg('dlgWhatsNew'); return; }
-  const d = w.date ? w.date.split('-').reverse().join('/') : '';
-  const sec = (k, cls, label) => (w[k] && w[k].length) ? `<div class="wn"><h5><span class="pill ${cls}">${label}</span></h5><ul>${w[k].map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
-  let extra = '';
-  if (updState && (updState.state === 'available' || updState.state === 'ready')) extra = `<div class="row"><span>Có bản mới v${esc(updState.version)}</span><button class="btn pri" id="wnUpd">Cập nhật</button></div>`;
-  b.innerHTML = `<div class="wn-ver">v${esc(w.version)}${d ? ' · ' + d : ''}</div>` + sec('new', 'new', 'Mới') + sec('improved', 'imp', 'Cải thiện') + sec('fixed', 'fix', 'Sửa lỗi') + extra;
-  const u = $('wnUpd'); if (u) u.onclick = () => { closeDlg('dlgWhatsNew'); updAction(); };
-  openDlg('dlgWhatsNew');
-}
 
 // ---------- cập nhật ----------
 let appInfo = {};
@@ -794,7 +780,7 @@ function renderUpd() {
       ? `<b>Có bản mới v${esc(updState.version)}</b><span class="muted">Tải về và cài đặt chỉ với 1 lần bấm.</span><div class="acts"><button class="btn" id="ubLater">Để sau</button><button class="btn pri" id="ubGo">Tải & cài</button></div>`
       : s === 'downloading'
         ? `<b>Đang tải v${esc(updState.version || '')}… ${Math.round(p * 100)}%</b><div class="pbar"><i style="width:${p * 100}%"></i></div>`
-        : `<b>Bản v${esc(updState.version)} đã tải xong</b><span class="muted">Mon Cam sẽ khởi động lại để cài.</span><div class="acts"><button class="btn" id="ubLater">Để sau</button><button class="btn pri" id="ubGo">Khởi động lại</button></div>`;
+        : `<b>Bản v${esc(updState.version)} đã tải xong</b><span class="muted">M Cam sẽ khởi động lại để cài.</span><div class="acts"><button class="btn" id="ubLater">Để sau</button><button class="btn pri" id="ubGo">Khởi động lại</button></div>`;
     const l = $('ubLater'), g = $('ubGo');
     if (l) l.onclick = () => { box.hidden = true; };
     if (g) g.onclick = updAction;

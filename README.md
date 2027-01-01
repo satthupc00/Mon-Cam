@@ -30,4 +30,4 @@ Vào mục **Releases** của repo, tải `MonCam-Setup-x.y.z.exe` và chạy.
 | C · Enter · Esc | Trong màn Xem lại: bật/tắt Crop, xong |
 
 ## Phát hành bản mới
-Tăng `version` trong `package.json` và cập nhật `src/whatsnew.json`, rồi push. GitHub Actions sẽ tự build và tạo Release.
+Tăng `version` trong `package.json` và cập nhật `release-notes.json`, rồi push. GitHub Actions sẽ tự build và tạo Release.
